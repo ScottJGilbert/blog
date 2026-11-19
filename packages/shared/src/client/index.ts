@@ -232,8 +232,9 @@ export function createApiClient(options: ApiClientOptions) {
   };
 }
 
-function tagsForList(section: S.Section | undefined): string[] {
-  return section ? ["posts", `section:${section}`] : ["posts"];
+function tagsForList(section: S.Section | S.Section[] | string | undefined): string[] {
+  const sections = typeof section === "string" ? section.split(",").filter(Boolean) : (section ?? []);
+  return ["posts", ...sections.map((s) => `section:${s}`)];
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;

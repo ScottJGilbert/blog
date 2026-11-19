@@ -10,7 +10,7 @@ export default function Hero() {
           size="hero"
           align="center"
           title="Welcome to my blog!"
-          description="I’m Scott, a computer engineer bridging the gap between rigorous engineering and meaningful human impact with a little writing in-between. Come take a look!"
+          description="I’m Scott, a computer engineer passionate about software development, computing systems, cooking(?), and making the most of life. Come take a look!"
         />
       </PageContainer>
     </section>

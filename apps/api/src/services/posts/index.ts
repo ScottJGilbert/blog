@@ -134,7 +134,7 @@ export function createPostsService(deps: Deps) {
   return {
     async list(q: ListPostsQuery): Promise<{ items: PostSummary[]; total: number }> {
       const conds: SQL[] = [publishedWhere(deps.now())];
-      if (q.section) conds.push(eq(post.section, q.section));
+      if (q.section) conds.push(inArray(post.section, q.section));
       if (q.tag) {
         conds.push(sql`exists (select 1 from ${postTag} pt join ${tag} t on t.id = pt.tag_id where pt.post_id = ${post.id} and t.slug = ${q.tag})`);
       }

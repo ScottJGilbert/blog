@@ -34,10 +34,10 @@ function subscribe(onChange: () => void) {
  * before the stored choice is known (no flash for returning visitors).
  */
 export default function CookieBanner({
-  privacyHref = "/about",
+  legalHref = "/legal",
   onChoice,
 }: {
-  privacyHref?: string;
+  legalHref?: string;
   onChoice?: (choice: Choice) => void;
 }) {
   // Server + hydration snapshot is "decided" so nothing is rendered until the
@@ -73,7 +73,7 @@ export default function CookieBanner({
           This site only stores what it needs to work, such as your theme
           choice. Optional analytics run only if you accept.{" "}
           <SmartLink
-            href={privacyHref}
+            href={legalHref}
             className="font-semibold text-accent underline underline-offset-4"
           >
             Learn more

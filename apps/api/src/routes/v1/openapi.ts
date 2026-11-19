@@ -27,6 +27,14 @@ const jsonContent = (schema: unknown) => ({ "application/json": { schema } });
 const pageParam = { name: "page", in: "query", description: "1-based page number", schema: { type: "integer", minimum: 1, default: 1 } };
 const pageSizeParam = { name: "pageSize", in: "query", description: `Items per page (max ${MAX_PAGE_SIZE})`, schema: { type: "integer", minimum: 1, maximum: MAX_PAGE_SIZE, default: 10 } };
 const sectionParam = { name: "section", in: "query", schema: { type: "string", enum: [...SECTIONS] } };
+const sectionsParam = {
+  name: "section",
+  in: "query",
+  description: "One or more sections (comma-separated); omit for all",
+  style: "form",
+  explode: false,
+  schema: { type: "array", items: { type: "string", enum: [...SECTIONS] } },
+};
 
 const commonResponses = {
   "304": { description: "Not modified (the `If-None-Match` ETag matched)" },
@@ -86,7 +94,7 @@ export function buildOpenApiDocument(config: Pick<Config, "siteUrl" | "siteName"
           parameters: [
             pageParam,
             pageSizeParam,
-            sectionParam,
+            sectionsParam,
             { name: "tag", in: "query", description: "Tag slug", schema: { type: "string", maxLength: 100 } },
             { name: "q", in: "query", description: "Full-text filter", schema: { type: "string", maxLength: 200 } },
             { name: "sort", in: "query", schema: { type: "string", enum: ["newest", "oldest"], default: "newest" } },

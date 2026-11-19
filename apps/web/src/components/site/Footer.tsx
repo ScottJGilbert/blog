@@ -43,8 +43,7 @@ const FOOTER_GROUPS: FooterGroup[] = [
       { label: "RSS feed", href: "/feed.xml", native: true },
       { label: "Sitemap", href: "/sitemap.xml", native: true },
       { label: "Account", href: "/account", authOnly: true },
-      { label: "Terms of Service", href: "/terms" },
-      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Legal", href: "/legal" },
     ],
   },
 ];

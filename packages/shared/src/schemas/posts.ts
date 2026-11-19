@@ -65,8 +65,16 @@ const optionalText = (max: number) =>
 
 export const PostSortSchema = z.enum(["newest", "oldest"]);
 
+/** One section, an array, or a comma list ("personal,engineering") -> deduped `Section[]`; absent/empty = every section. */
+const SectionsSchema = z
+  .union([SectionSchema.array(), z.string()])
+  .transform((v) => [...new Set(typeof v === "string" ? v.split(",").filter(Boolean) : v)])
+  .pipe(SectionSchema.array())
+  .transform((a) => (a.length ? a : undefined))
+  .optional();
+
 export const ListPostsQuerySchema = PaginationQuerySchema.extend({
-  section: SectionSchema.optional(),
+  section: SectionsSchema,
   /** tag slug */
   tag: optionalText(100),
   q: optionalText(200),

@@ -39,9 +39,13 @@ describe("pagination", () => {
 describe("query schemas", () => {
   it("list posts: defaults sort and drops empty strings", () => {
     const q = ListPostsQuerySchema.parse({ section: "engineering", tag: "", q: " hi " });
-    expect(q).toMatchObject({ section: "engineering", sort: "newest", page: 1, pageSize: 10, q: "hi" });
+    expect(q).toMatchObject({ section: ["engineering"], sort: "newest", page: 1, pageSize: 10, q: "hi" });
     expect(q.tag).toBeUndefined();
     expect(ListPostsQuerySchema.safeParse({ section: "nope" }).success).toBe(false);
+    expect(ListPostsQuerySchema.parse({ section: "personal,engineering,personal" }).section).toEqual(["personal", "engineering"]);
+    expect(ListPostsQuerySchema.parse({ section: ["cookbook", "personal"] }).section).toEqual(["cookbook", "personal"]);
+    expect(ListPostsQuerySchema.parse({ section: "" }).section).toBeUndefined();
+    expect(ListPostsQuerySchema.safeParse({ section: "personal,nope" }).success).toBe(false);
     expect(ListPostsQuerySchema.safeParse({ sort: "random" }).success).toBe(false);
   });
   it("search requires q of at least 2 chars", () => {

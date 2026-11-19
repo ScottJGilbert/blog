@@ -12,6 +12,7 @@
   "dependencies": {
     "@blog/content": "workspace:*",
     "@blog/shared": "workspace:*",
+    "@daformat/react-swipeable-cards": "^1.0.4",
     "@scottjgilbert/lexical-blog-editor": "^1.1.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/forms": "^0.5.11",
