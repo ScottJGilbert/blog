@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import type { ReactNode } from "react";
+import { CookieBanner } from "@/components/site/CookieBanner";
 import Footer from "@/components/site/Footer";
 import Navbar from "@/components/site/Navbar";
 import SkipLink from "@/components/site/SkipLink";
@@ -36,6 +37,7 @@ export function SiteShell({
         {children}
       </main>
       <Footer />
+      <CookieBanner />
     </div>
   );
 }

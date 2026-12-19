@@ -9,7 +9,7 @@ test.describe("browsing", () => {
     await expect(latest.getByRole("article")).toHaveCount(6);
     await expect(latest.getByRole("link", { name: "Notes from a Slow Morning" })).toBeVisible();
     await expect(latest.getByRole("link", { name: /Typed API Client/ })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Personal Growth & Life Logs" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Personal Blog" })).toBeVisible();
     await expect(page.locator("#newsletter").getByRole("button", { name: "Subscribe" })).toBeVisible();
   });
 
@@ -20,11 +20,12 @@ test.describe("browsing", () => {
 
     const chips = page.getByRole("navigation", { name: "Filter by tag" });
     await expect(chips.getByRole("link", { name: "All" })).toHaveAttribute("aria-current", "true");
-    await chips.getByRole("link", { name: /^Life/ }).click();
-    await expect(page).toHaveURL(/\/personal\?tag=life$/);
+    await expect(chips.getByRole("link", { name: /^Life/ })).toHaveCount(0); // only one post
+    await chips.getByRole("link", { name: /^Writing/ }).click();
+    await expect(page).toHaveURL(/\/personal\?tag=writing$/);
     await expect(page.getByRole("link", { name: "Notes from a Slow Morning" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Trail Notes/ })).toHaveCount(0);
-    await expect(chips.getByRole("link", { name: /^Life/ })).toHaveAttribute("aria-current", "true");
+    await expect(chips.getByRole("link", { name: /^Writing/ })).toHaveAttribute("aria-current", "true");
   });
 
   test("an unknown tag and an out-of-range page show helpful empty states", async ({ page }) => {
@@ -126,6 +127,14 @@ test.describe("post pages", () => {
     expect(ld["@type"]).toBe("BlogPosting");
     expect(ld.headline).toBe("Notes from a Slow Morning");
     expect(ld.datePublished).toBeTruthy();
+  });
+
+  test("recipes: JSON-LD Recipe with ingredients, steps, times and yield", async ({ page }) => {
+    await page.goto("/cookbook/weeknight-mushroom-ragu");
+    const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').first().textContent()) ?? "{}");
+    expect(ld).toMatchObject({ "@type": "Recipe", name: "Weeknight Mushroom Ragu", recipeYield: "4", prepTime: "PT15M", cookTime: "PT35M" });
+    expect(ld.recipeIngredient).toHaveLength(10);
+    expect(ld.recipeInstructions).toHaveLength(5);
   });
 
   test("a slug under the wrong section redirects permanently to the right one; unknown slug is a 404", async ({ page, request }) => {

@@ -11,7 +11,7 @@ import { postHref } from "@/lib/paths";
 import { SITE_URL } from "@/lib/site-url";
 import { RecipeHeader } from "@/components/cookbook/RecipeHeader";
 import { toCardProps } from "../postCardProps";
-import { blogPostingJsonLd, jsonLdString } from "./post-meta";
+import { blogPostingJsonLd, jsonLdString, recipeJsonLd } from "./post-meta";
 import { PostContent } from "./PostContent";
 import { PostHeader } from "./PostHeader";
 import { PostNav } from "./PostNav";
@@ -45,7 +45,7 @@ export async function PostPage({ section, slug }: { section: Section; slug: stri
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(blogPostingJsonLd(post)) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(recipe ? recipeJsonLd(post) : blogPostingJsonLd(post)) }} />
       <PageContainer size="wide" className="py-8 sm:py-12">
         <div className="xl:grid xl:grid-cols-[minmax(0,48rem)_15rem] xl:justify-between xl:gap-14">
           <article className="min-w-0 max-w-3xl">

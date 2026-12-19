@@ -19,13 +19,17 @@ export function Tag({
     return (
       <SmartLink
         href={href}
-        className={clsx(
-          styles,
-          "transition-colors hover:bg-accent hover:text-accent-fg",
-          className,
-        )}
+        className="group/tag inline-flex items-center rounded-full pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
-        {children}
+        <span
+          className={clsx(
+            styles,
+            "transition-colors group-hover/tag:bg-accent group-hover/tag:text-accent-fg",
+            className,
+          )}
+        >
+          {children}
+        </span>
       </SmartLink>
     );
   }

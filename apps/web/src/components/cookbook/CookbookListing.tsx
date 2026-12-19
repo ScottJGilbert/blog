@@ -10,9 +10,8 @@ import { listingHref } from "@/lib/paths";
 import { RecipeCard } from "./RecipeCard";
 
 export const COOKBOOK_COPY = {
-  eyebrow: "Recipes",
   title: "The Cookbook",
-  description: "Recipes I’ve actually cooked, written down so I can make them again: ingredients, method, and what I’d change next time.",
+  description: "Just the recipes and some cooking tips—no massive life stories or anything like that (I promise).",
 };
 
 /**
@@ -25,7 +24,7 @@ export async function CookbookListing({ page, tag }: { page: number; tag?: strin
     getPosts({ section: "cookbook", page, pageSize: LISTING_PAGE_SIZE, tag }),
     getPosts({ section: "cookbook", page: 1, pageSize: 50 }),
   ]);
-  const facets = facetsFromPosts(facetSource.data);
+  const facets = facetsFromPosts(facetSource.data, tag);
   const activeName = facets.find((f) => f.slug === tag)?.name ?? tag;
   const { totalPages, total } = list.meta;
   const first = (page - 1) * LISTING_PAGE_SIZE;

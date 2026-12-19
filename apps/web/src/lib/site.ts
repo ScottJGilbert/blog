@@ -6,7 +6,7 @@ export const SITE_DESCRIPTION =
 export type SectionId = "home" | "personal" | "engineering" | "cookbook";
 
 export interface SectionInfo {
-  id: SectionId;
+  id: SectionId | "about";
   label: string;
   href: string;
 }
@@ -17,6 +17,7 @@ export const SECTIONS: readonly SectionInfo[] = [
   { id: "personal", label: "Personal Blog", href: "/personal" },
   { id: "engineering", label: "Engineering Blog", href: "/engineering" },
   { id: "cookbook", label: "Cookbook", href: "/cookbook" },
+  { id: "about", label: "About", href: "/about" },
 ];
 
 /** True when `pathname` is `href` or a nested route below it (home is exact). */

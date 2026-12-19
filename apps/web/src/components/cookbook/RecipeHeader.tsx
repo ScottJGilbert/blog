@@ -46,7 +46,7 @@ export function RecipeHeader({ post }: { post: PostDetail }) {
       </div>
 
       {post.tags.length > 0 && (
-        <ul aria-label="Courses" className="mt-4 flex flex-wrap gap-2">
+        <ul aria-label="Courses" className="mt-4 flex flex-wrap gap-2 pointer-coarse:gap-y-0">
           {post.tags.map((tag) => (
             <li key={tag.slug}>
               <Tag href={listingHref("/cookbook", { tag: tag.slug })}>{tag.name}</Tag>

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { Agentation } from "agentation";
 import { ThemeProvider } from "@/providers/ThemeProvider";
 import { epilogue } from "@/lib/fonts/epilogue";
 import { manrope } from "@/lib/fonts/manrope";
@@ -27,7 +28,7 @@ export const metadata: Metadata = {
     url: "/",
   },
   twitter: {
-    card: "summary",
+    card: "summary_large_image",
     title: DEFAULT_TITLE,
     description: SITE_DESCRIPTION,
   },
@@ -56,12 +57,17 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Here, not in `metadata.alternates`: pages that set a canonical replace that whole object. */}
+        <link rel="alternate" type="application/rss+xml" title={DEFAULT_TITLE} href="/feed.xml" />
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
         <ThemeProvider>{children}</ThemeProvider>
         {/* Vercel Analytics only exists on Vercel; elsewhere its script 404s. */}
         {process.env.VERCEL ? <Analytics /> : null}
+        {process.env.NODE_ENV === "development" && (
+          <Agentation endpoint="http://localhost:4747" />
+        )}
       </body>
     </html>
   );

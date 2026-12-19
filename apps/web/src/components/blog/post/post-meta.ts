@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { PostDetail } from "@blog/shared";
+import { truncateAtWord } from "@blog/content";
 import { getPost } from "@/lib/api";
 import { imageSource } from "@/lib/media-hosts";
 import { postHref } from "@/lib/paths";
@@ -16,7 +17,7 @@ export async function postMetadata(slug: string): Promise<Metadata> {
   if (!post) return { title: "Post not found", robots: { index: false } };
   // A post addressed under the wrong section is redirected by the page; canonicalise either way.
   const path = postHref(post.section, post.slug);
-  const description = post.excerpt || SITE_DESCRIPTION;
+  const description = truncateAtWord(post.excerpt || SITE_DESCRIPTION, 160);
   const cover = post.coverImageUrl ? imageSource(post.coverImageUrl).src : null;
   const images = cover ? [{ url: absoluteUrl(cover), alt: post.coverImageAlt ?? post.title }] : undefined;
   return {
@@ -65,6 +66,43 @@ export function blogPostingJsonLd(post: PostDetail) {
     keywords: post.tags.map((t) => t.name).join(", ") || undefined,
     image: cover ? [absoluteUrl(cover)] : undefined,
     inLanguage: "en",
+  };
+}
+
+const ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " ", "&amp;": "&" };
+const textOf = (html: string) =>
+  html.replace(/<[^>]+>/g, "").replace(/&(?:lt|gt|quot|#39|nbsp|amp);/g, (e) => ENTITIES[e]!).replace(/\s+/g, " ").trim();
+
+/** Text of the list items under the heading called `heading`, up to the next heading. */
+function listUnder(html: string, heading: RegExp): string[] {
+  const part = html.split(/(?=<h[1-6][\s>])/).find((p) => heading.test(textOf(p.slice(0, p.search(/<\/h[1-6]>/)))));
+  return [...(part ?? "").matchAll(/<li[\s>][\s\S]*?<\/li>/g)].map((m) => textOf(m[0])).filter(Boolean);
+}
+
+/**
+ * schema.org Recipe, read from the cookbook's conventions: "Ingredients" and "Method" lists in the body, and an excerpt
+ * like "Serves 4 · 15 min prep · 35 min cook". Falls back to BlogPosting when a post doesn't have both lists.
+ */
+export function recipeJsonLd(post: PostDetail) {
+  const article = blogPostingJsonLd(post);
+  const recipeIngredient = listUnder(post.contentHtml, /^ingredients$/i);
+  const steps = listUnder(post.contentHtml, /^(method|instructions|directions|steps)$/i);
+  if (recipeIngredient.length === 0 || steps.length === 0) return article;
+  const minutes = (kind: string) => {
+    const m = new RegExp(`(\\d+) min (?:${kind})\\b`, "i").exec(post.excerpt);
+    return m ? `PT${m[1]}M` : undefined;
+  };
+  const { headline, ...shared } = article;
+  return {
+    ...shared,
+    "@type": "Recipe",
+    name: headline,
+    articleSection: undefined, // not a Recipe property
+    recipeYield: /\b(?:serves|makes) (\d+)/i.exec(post.excerpt)?.[1],
+    prepTime: minutes("prep"),
+    cookTime: minutes("cook|bake"),
+    recipeIngredient,
+    recipeInstructions: steps.map((text) => ({ "@type": "HowToStep", text })),
   };
 }
 

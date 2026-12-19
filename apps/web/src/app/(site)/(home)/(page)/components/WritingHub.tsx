@@ -11,19 +11,16 @@ import {
 } from "react-icons/lu";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { buttonStyles } from "@/components/ui/Button";
-import { SmartLink } from "@/components/ui/SmartLink";
-import { Tag } from "@/components/ui/Tag";
 import type { SectionId } from "@/lib/site";
 
 interface HubCardProps {
   /** Card is painted with this section's theme (a preview of the destination). */
   section: SectionId;
-  eyebrow: string;
   title: string;
   description: string;
   watermark: IconType;
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 /**
@@ -33,7 +30,6 @@ interface HubCardProps {
  */
 function HubCard({
   section,
-  eyebrow,
   title,
   description,
   watermark: Watermark,
@@ -54,11 +50,10 @@ function HubCard({
         className="pointer-events-none absolute -right-4 -bottom-6 -z-10 size-40 text-accent opacity-10 motion-safe:transition-opacity motion-safe:duration-500 group-hover:opacity-20 sm:size-48"
       />
       <div className="relative z-10">
-        <Tag>{eyebrow}</Tag>
-        <h2 className="mt-6 mb-3 text-2xl sm:text-3xl">{title}</h2>
+        <h3 className="mb-3 text-2xl sm:text-3xl">{title}</h3>
         <p className="max-w-md text-muted">{description}</p>
       </div>
-      <div className="mt-8">{children}</div>
+      {children && <div className="mt-8">{children}</div>}
     </article>
   );
 }
@@ -69,12 +64,12 @@ const stretched =
 export default function WritingHub() {
   return (
     <PageContainer size="wide" className="pb-8">
+      <h2 className="mb-6 text-3xl">All Blogs</h2>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-12">
         <HubCard
           section="personal"
-          eyebrow="Reflections"
-          title="Personal Growth & Life Logs"
-          description="Life updates, philosophical reflections, and what I’m currently learning beyond the screen. An organic record of a digital life."
+          title="Personal Blog"
+          description="A hodgepodge of the stuff going on in my life, personal reflections, and a variety of other topics."
           watermark={LuPenLine}
           className="lg:col-span-8"
         >
@@ -90,9 +85,8 @@ export default function WritingHub() {
 
         <HubCard
           section="engineering"
-          eyebrow="Technical"
-          title="Engineering & CAD"
-          description="Deep dives into software architecture, industrial CAD workflows, and systemic problem-solving."
+          title="Engineering Blog"
+          description="Experiences from the field, tech dives, and maybe showcasing some of the things I’m working on now!"
           watermark={LuCpu}
           className="lg:col-span-4"
         >
@@ -108,9 +102,8 @@ export default function WritingHub() {
 
         <HubCard
           section="cookbook"
-          eyebrow="Recipes"
           title="The Cookbook"
-          description="Recipes I’ve actually cooked: ingredients, method and notes, kept in one place."
+          description="I’ve sort of gotten into cooking... want to see what I made?"
           watermark={LuChefHat}
           className="lg:col-span-5"
         >
@@ -126,19 +119,12 @@ export default function WritingHub() {
 
         <HubCard
           section="home"
-          eyebrow="Impact"
           title="Miracle Makers Blog (External)"
-          description="Dedicated service projects and volunteer work focused on creating tangible miracles for those who need them most. Building bridges between technology and charity."
+          description="Coming soon."
           watermark={LuHeartHandshake}
           className="lg:col-span-7"
-        >
-          <SmartLink
-            href="https://miracles.scottgilbert.dev"
-            className={clsx(buttonStyles({ size: "lg" }), stretched)}
-          >
-            Get involved
-          </SmartLink>
-        </HubCard>
+        />
+        {/* Link the card above to https://miracles.scottgilbert.dev once that blog is live. */}
       </div>
     </PageContainer>
   );

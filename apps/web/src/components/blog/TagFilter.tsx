@@ -9,7 +9,7 @@ export interface TagFacet {
 }
 
 const chip =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors";
+  "inline-flex min-h-11 whitespace-nowrap items-center gap-1.5 rounded-full border px-4 text-sm font-semibold transition-colors";
 
 /** Filter chips as plain links (works without JS, shareable URLs). `base` is the listing path, `active` a tag slug. */
 export function TagFilter({
@@ -32,7 +32,8 @@ export function TagFilter({
   if (tags.length === 0) return null;
   return (
     <nav aria-label={label} className="pb-8">
-      <ul className="flex flex-wrap gap-2">
+      {/* One sideways-scrolling row on phones; the padding keeps focus rings from being clipped, `relative` contains the sr-only text. */}
+      <ul className="relative -m-1 flex gap-2 overflow-x-auto p-1 sm:flex-wrap">
         {showAll && <li>
           <Link
             prefetch={false}
@@ -76,8 +77,8 @@ export function TagFilter({
   );
 }
 
-/** Distinct tags (with counts) of a set of posts, most used first. */
-export function facetsFromPosts(posts: { tags: { slug: string; name: string }[] }[]): TagFacet[] {
+/** Tags (with counts) used by at least two of `posts`, most used first. The `active` one always stays, so a filter in use is never hidden. */
+export function facetsFromPosts(posts: { tags: { slug: string; name: string }[] }[], active?: string): TagFacet[] {
   const map = new Map<string, TagFacet>();
   for (const post of posts) {
     for (const t of post.tags) {
@@ -86,5 +87,7 @@ export function facetsFromPosts(posts: { tags: { slug: string; name: string }[] 
       else map.set(t.slug, { slug: t.slug, name: t.name, count: 1 });
     }
   }
-  return [...map.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
+  return [...map.values()]
+    .filter((f) => (f.count ?? 0) >= 2 || f.slug === active)
+    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0) || a.name.localeCompare(b.name));
 }

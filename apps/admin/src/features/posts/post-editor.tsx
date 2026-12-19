@@ -49,15 +49,13 @@ function ExistingPost({ postId }: { postId: string }) {
     <div role="status" aria-busy="true">
       <span className="sr-only">Loading post…</span>
       <PageHeader title="Edit post" crumbs={[{ label: "Posts", href: "/posts" }, { label: "Edit" }]} />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="space-y-3">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-[34rem] w-full" />
-        </div>
-        <div className="space-y-3">
+      <div className="space-y-5">
+        <Skeleton className="h-12 w-full" />
+        <div className="grid gap-4 lg:grid-cols-2">
           <Skeleton className="h-72 w-full" />
-          <Skeleton className="h-56 w-full" />
+          <Skeleton className="h-72 w-full" />
         </div>
+        <Skeleton className="h-[34rem] w-full" />
       </div>
     </div>
   );

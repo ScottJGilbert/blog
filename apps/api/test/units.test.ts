@@ -55,6 +55,8 @@ describe("config", () => {
   it("enables social providers only with both id and secret", () => {
     expect(cfg({ GITHUB_CLIENT_ID: "i" }).social.github).toBeUndefined();
     expect(cfg({ GITHUB_CLIENT_ID: "i", GITHUB_CLIENT_SECRET: "s" }).social.github).toEqual({ clientId: "i", clientSecret: "s" });
+    expect(cfg({ LINKEDIN_CLIENT_ID: "i", LINKEDIN_CLIENT_SECRET: "s" }).social.linkedin).toEqual({ clientId: "i", clientSecret: "s" });
+    expect(cfg({ DISCORD_CLIENT_ID: "i", DISCORD_CLIENT_SECRET: "s" }).social.discord).toEqual({ clientId: "i", clientSecret: "s" });
   });
 
   it("requires a strong secret in production and rejects bad values", () => {

@@ -16,12 +16,13 @@ import { getBrowserApi } from "./browser-api";
  */
 export type AuthState =
   | { status: "unknown"; me: null }
-  | { status: "anonymous"; me: null }
+  /** `left`: signed out (or deleted the account) on purpose, as opposed to having no session. */
+  | { status: "anonymous"; me: null; left?: true }
   | { status: "authenticated"; me: Me };
 
 const HINT_COOKIE = "blog-auth";
 const UNKNOWN: AuthState = { status: "unknown", me: null };
-const ANONYMOUS: AuthState = { status: "anonymous", me: null };
+const ANONYMOUS = { status: "anonymous", me: null } as const;
 
 let state: AuthState = UNKNOWN;
 let inflight: Promise<void> | null = null;
@@ -84,7 +85,7 @@ export function markSignedIn(): Promise<void> {
 
 export function markSignedOut() {
   setHint(false);
-  emit(ANONYMOUS);
+  emit({ ...ANONYMOUS, left: true });
 }
 
 /** Update the cached profile after PATCH /api/me or a subscription change. */

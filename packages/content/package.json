@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./parse": "./src/parse.ts",
     "./styles.css": "./styles/bcf.css"
   },
   "scripts": {

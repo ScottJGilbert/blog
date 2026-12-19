@@ -46,11 +46,11 @@ export default async function VerifyEmailPage({ searchParams }: PageProps<"/veri
 
   return (
     <AuthCard
-      title={failed ? "That link didn't work" : "Check your email"}
+      title={failed ? "That link didn't work" : "Verify your email"}
       description={
         failed
           ? "Verification links expire after an hour and work once. Request a fresh one below."
-          : "We sent you a link to verify your address. Open it to finish setting up your account."
+          : "Open the link in your verification email to finish setting up your account, or request a new one below."
       }
       footer={
         <Link prefetch={false} href="/login" className={linkClass}>

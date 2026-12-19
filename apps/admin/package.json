@@ -13,6 +13,10 @@
   "dependencies": {
     "@blog/content": "workspace:*",
     "@blog/shared": "workspace:*",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@lezer/highlight": "^1.2.5",
     "@scottjgilbert/lexical-blog-editor": "^1.1.0",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/forms": "^0.5.11",
@@ -20,6 +24,7 @@
     "autoprefixer": "^10.5.4",
     "better-auth": "^1",
     "clsx": "^2.1.1",
+    "codemirror": "^6.0.2",
     "lexical": "^0.40.0",
     "next": "16.2.4",
     "postcss": "^8.5.25",

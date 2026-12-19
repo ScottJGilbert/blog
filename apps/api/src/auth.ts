@@ -59,9 +59,14 @@ export function createAuth({ config, db, mailer, logger }: AuthDeps) {
     }
   };
 
+  // Without the per-provider flag Better Auth signs in social users whose provider has not verified their email.
+  const requireEmailVerification = config.requireEmailVerification;
+  const { google, github, linkedin, discord } = config.social;
   const socialProviders = {
-    ...(config.social.google ? { google: config.social.google } : {}),
-    ...(config.social.github ? { github: config.social.github } : {}),
+    ...(google ? { google: { ...google, requireEmailVerification } } : {}),
+    ...(github ? { github: { ...github, requireEmailVerification } } : {}),
+    ...(linkedin ? { linkedin: { ...linkedin, requireEmailVerification } } : {}),
+    ...(discord ? { discord: { ...discord, requireEmailVerification } } : {}),
   };
 
   return betterAuth({

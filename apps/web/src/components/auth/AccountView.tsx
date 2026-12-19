@@ -13,6 +13,7 @@ import { markSignedOut, setMe, useAuth } from "@/lib/auth-store";
 import { getBrowserApi } from "@/lib/browser-api";
 import { PASSWORD_MIN, PasswordField } from "./PasswordField";
 import { ResendVerification } from "./ResendVerification";
+import { SignOutDialog } from "./SignOutDialog";
 
 function Panel({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
   return (
@@ -25,19 +26,14 @@ function Panel({ title, id, children }: { title: string; id: string; children: R
   );
 }
 
-/** Set while we navigate away on purpose (sign out / delete) so the anonymous state doesn't bounce to /login. */
-let leaving = false;
-
 export function AccountView() {
   const router = useRouter();
   const auth = useAuth({ force: true });
 
+  const needsSignIn = auth.status === "anonymous" && !auth.left;
   useEffect(() => {
-    leaving = false;
-  }, []);
-  useEffect(() => {
-    if (auth.status === "anonymous" && !leaving) router.replace(`/login?next=${encodeURIComponent("/account")}`);
-  }, [auth.status, router]);
+    if (needsSignIn) router.replace(`/login?next=${encodeURIComponent("/account")}`);
+  }, [needsSignIn, router]);
 
   // Fixed-height placeholder: the page frame is identical before and after the lookup.
   if (auth.status !== "authenticated") {
@@ -53,7 +49,6 @@ export function AccountView() {
 }
 
 function AccountPanels() {
-  const router = useRouter();
   const auth = useAuth();
   const me = auth.me!;
 
@@ -62,8 +57,13 @@ function AccountPanels() {
       <ProfilePanel />
       <NewsletterPanel verified={me.emailVerified} status={me.subscription?.status ?? null} />
       <PasswordPanel />
+      <Panel title="Cookies" id="cookies-title">
+        <Link prefetch={false} href="/cookies" className="font-semibold text-accent underline underline-offset-4">
+          Manage cookies
+        </Link>
+      </Panel>
       <Panel title="Session" id="session-title">
-        <SignOutButton onDone={() => router.push("/")} />
+        <SignOutButton />
       </Panel>
       <DeletePanel email={me.email} isAdmin={me.role === "admin"} />
     </div>
@@ -229,7 +229,7 @@ function PasswordPanel() {
         <FormStatus kind={status?.kind ?? "success"}>{status?.text}</FormStatus>
       </form>
       <p className="mt-4 text-sm text-muted">
-        Signed up with Google or GitHub? You don&rsquo;t have a password; use{" "}
+        Signed up with a social account? You don&rsquo;t have a password; use{" "}
         <Link prefetch={false} href="/forgot-password" className="font-semibold text-accent underline underline-offset-4">
           reset password
         </Link>{" "}
@@ -239,22 +239,15 @@ function PasswordPanel() {
   );
 }
 
-function SignOutButton({ onDone }: { onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
+function SignOutButton() {
+  const [open, setOpen] = useState(false);
   return (
-    <Button
-      variant="secondary"
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        await getAuthClient().signOut();
-        leaving = true;
-        markSignedOut();
-        onDone();
-      }}
-    >
-      {busy ? "Signing out…" : "Sign out"}
-    </Button>
+    <>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Sign out
+      </Button>
+      <SignOutDialog open={open} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
@@ -270,7 +263,6 @@ function DeletePanel({ email, isAdmin }: { email: string; isAdmin: boolean }) {
     setError(null);
     try {
       await (await getBrowserApi()).deleteMe();
-      leaving = true;
       markSignedOut();
       router.push("/");
     } catch (err) {

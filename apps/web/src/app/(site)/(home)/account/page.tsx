@@ -12,8 +12,8 @@ export const metadata: Metadata = {
 export default function AccountPage() {
   return (
     <div className="section-motif">
-      <PageContainer size="prose" className="py-12 sm:py-16">
-        <SectionHeader eyebrow="Account" title="Your account" description="Manage your profile, newsletter and sign-in." />
+      <PageContainer className="py-12 sm:py-16">
+        <SectionHeader title="Your account" description="Manage your profile, newsletter and sign-in." />
         <div className="mt-10">
           <AccountView />
         </div>

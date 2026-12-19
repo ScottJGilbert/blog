@@ -19,6 +19,8 @@ import type {
   WarningCode,
 } from "./types";
 
+export type { ContentIssue } from "./types";
+
 /* ------------------------------------------------------------------ */
 /* Structure classification (STANDARD.md "Allowed children")           */
 /* ------------------------------------------------------------------ */

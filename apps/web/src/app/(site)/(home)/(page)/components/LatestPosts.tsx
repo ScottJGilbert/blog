@@ -29,12 +29,12 @@ export default async function LatestPosts() {
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, i) => (
             <li key={post.id}>
-              <PostCard {...toCardProps(post)} priority={i === 0} />
+              <PostCard {...toCardProps(post)} headingLevel="h3" priority={i === 0} />
             </li>
           ))}
         </ul>
       </section>
-      <section aria-labelledby="new-recipes-title">
+      <section aria-labelledby="new-recipes-title" className="mt-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <h2 id="new-recipes-title" className="text-3xl">
             New recipes
@@ -48,7 +48,7 @@ export default async function LatestPosts() {
         <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {recipes.map((post, i) => (
             <li key={post.id}>
-              <PostCard {...toCardProps(post)} priority={i === 0} />
+              <PostCard {...toCardProps(post)} headingLevel="h3" priority={i === 0} />
             </li>
           ))}
         </ul>

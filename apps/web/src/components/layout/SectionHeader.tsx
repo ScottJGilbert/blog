@@ -54,7 +54,7 @@ export function SectionHeader({
       {description && (
         <p
           className={clsx(
-            "mt-4 max-w-2xl text-base text-muted sm:text-lg",
+            "mt-4 max-w-2xl text-lg text-muted",
             centered && "mx-auto",
             size === "hero" && "mt-6 sm:text-xl",
           )}

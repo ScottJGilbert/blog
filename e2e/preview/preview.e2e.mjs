@@ -45,7 +45,7 @@ r = await req("/api/v1/comments?postSlug=" + first.slug); ok("v1 comments needs 
 r = await req("/api/does-not-exist"); ok("api 404 envelope", r.status === 404 && r.json?.error?.code === "not_found", r.text?.slice(0, 100));
 
 // ---------------------------------------------------------------- web pages (via public rewrites)
-for (const [p, needle] of [["/", "Welcome"], ["/personal", "Personal"], ["/engineering", "Engineering"], [`/${first.section}/${first.slug}`, first.title.slice(0, 12)], ["/search?q=postgres", "postgres"], ["/about", ""], ["/login", ""], ["/signup", ""]]) {
+for (const [p, needle] of [["/", "Scott Gilbert"], ["/personal", "Personal"], ["/engineering", "Engineering"], [`/${first.section}/${first.slug}`, first.title.slice(0, 12)], ["/search?q=postgres", "postgres"], ["/about", ""], ["/login", ""], ["/signup", ""]]) {
   r = await req(p); ok(`web ${p}`, r.status === 200 && r.text.includes(needle.replace(/&/g, "&amp;")) || (r.status === 200 && !needle), `${r.status} ${r.ms}ms ${(r.text || "").slice(0, 80)}`);
 }
 r = await req("/feed.xml"); ok("web /feed.xml", r.status === 200 && /<rss/.test(r.text), `${r.status} ${r.text?.slice(0, 80)}`);

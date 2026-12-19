@@ -5,9 +5,13 @@ import { SwipeableCards } from "@daformat/react-swipeable-cards";
 
 // Drop the files into apps/web/public/about/ and list them here (last entry is the top card).
 const photos = [
-  { src: "/about/1.jpg", caption: "Replace me" },
-  { src: "/about/2.jpg", caption: "Replace me" },
-  { src: "/about/3.jpg", caption: "Replace me" },
+  { src: "/about/IMG_3390.jpg", caption: "Volunteering at the Chicago Marathon" },
+  { src: "/about/marchingillini.webp", caption: "The Marching Illini" },
+  { src: "/about/IMG_1836.jpg", caption: "Among the redwoods" },
+  { src: "/about/IMG_7626.jpg", caption: "Solar car in the shop" },
+  { src: "/about/delos.webp", caption: "Illini Solar Car" },
+  { src: "/about/IMG_9495.jpg", caption: "Marching in the Macy's Thanksgiving Day Parade" },
+  { src: "/about/4599067971692794308.jpg", caption: "Grainger Engineering" },
 ];
 
 const cards = photos.map(({ src, caption }) => ({
@@ -22,7 +26,7 @@ const cards = photos.map(({ src, caption }) => ({
 
 export function PhotoStack() {
   return (
-    <SwipeableCards.Root cards={cards} loop swipeStyle="sendToBack" sendToBackMargin={16} className="mx-auto mt-12 w-full max-w-xs" aria-label="Photos. Drag a card aside to see the next.">
+    <SwipeableCards.Root cards={cards} loop swipeStyle="sendToBack" sendToBackMargin={16} className="mx-auto w-full max-w-xs" aria-label="Photos. Drag a card aside to see the next.">
       <SwipeableCards.Cards visibleStackLength={3} className="relative grid touch-none select-none">
         {(stack) =>
           stack.map((card) => (
@@ -35,8 +39,8 @@ export function PhotoStack() {
         }
       </SwipeableCards.Cards>
       <div className="mt-6 flex justify-center gap-4">
-        <SwipeableCards.SwipeLeftButton aria-label="Previous photo" className="rounded-full border border-border px-4 py-2 text-sm">←</SwipeableCards.SwipeLeftButton>
-        <SwipeableCards.SwipeRightButton aria-label="Next photo" className="rounded-full border border-border px-4 py-2 text-sm">→</SwipeableCards.SwipeRightButton>
+        <SwipeableCards.SwipeLeftButton aria-label="Previous photo" className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong text-sm">←</SwipeableCards.SwipeLeftButton>
+        <SwipeableCards.SwipeRightButton aria-label="Next photo" className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong text-sm">→</SwipeableCards.SwipeRightButton>
       </div>
     </SwipeableCards.Root>
   );

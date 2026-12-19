@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { FormStatus, TextField } from "@/components/ui/Field";
-import { authErrorMessage, getAuthClient } from "@/lib/auth-client";
+import { authErrorMessage, getAuthClient, socialErrorMessage } from "@/lib/auth-client";
 import { markSignedIn } from "@/lib/auth-store";
 import { PasswordField } from "./PasswordField";
 import { ResendVerification } from "./ResendVerification";
@@ -18,9 +18,9 @@ export function LoginForm({ next, initialError, initialEmail = "" }: { next: str
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
-    initialError === "social" ? "Social sign-in didn't complete. Please try again or use your email." : null,
+    initialError ? socialErrorMessage(initialError) : null,
   );
-  const [needsVerification, setNeedsVerification] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(initialError === "email_not_verified");
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

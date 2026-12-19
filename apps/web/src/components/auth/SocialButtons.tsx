@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { FaGithub, FaGoogle } from "react-icons/fa";
+import { FaDiscord, FaGithub, FaGoogle, FaLinkedin } from "react-icons/fa";
 import { Button } from "@/components/ui/Button";
 import { authErrorMessage, getAuthClient, SOCIAL_PROVIDERS } from "@/lib/auth-client";
 
-const LABEL = { google: "Google", github: "GitHub" } as const;
-const ICON = { google: FaGoogle, github: FaGithub } as const;
+const LABEL = { google: "Google", github: "GitHub", linkedin: "LinkedIn", discord: "Discord" } as const;
+const ICON = { google: FaGoogle, github: FaGithub, linkedin: FaLinkedin, discord: FaDiscord } as const;
 
-/** Rendered only for providers enabled through NEXT_PUBLIC_AUTH_GOOGLE / NEXT_PUBLIC_AUTH_GITHUB. */
+/** Rendered only for providers enabled through the NEXT_PUBLIC_AUTH_* flags. */
 export function SocialButtons({ next }: { next: string }) {
   const [error, setError] = useState<string | null>(null);
   if (SOCIAL_PROVIDERS.length === 0) return null;
@@ -18,7 +18,7 @@ export function SocialButtons({ next }: { next: string }) {
     const { error } = await getAuthClient().signIn.social({
       provider,
       callbackURL: `/auth/complete?next=${encodeURIComponent(next)}`,
-      errorCallbackURL: "/login?error=social",
+      errorCallbackURL: `/login?next=${encodeURIComponent(next)}`,
     });
     if (error) setError(authErrorMessage(error));
   }

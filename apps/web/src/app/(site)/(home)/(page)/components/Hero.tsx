@@ -9,8 +9,8 @@ export default function Hero() {
           as="h1"
           size="hero"
           align="center"
-          title="Welcome to my blog!"
-          description="I’m Scott, a computer engineer passionate about software development, computing systems, cooking(?), and making the most of life. Come take a look!"
+          title="Scott Gilbert’s Blog"
+          description="I’m Scott, a computer engineer passionate about software development, computing systems, cooking, and making the most of life. Come take a look!"
         />
       </PageContainer>
     </section>

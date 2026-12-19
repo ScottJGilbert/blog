@@ -146,7 +146,7 @@ export function PostCard({
         {tags.length > 0 && (
           <ul
             aria-label="Tags"
-            className="relative z-10 mt-auto flex flex-wrap gap-2 pt-2"
+            className="relative z-10 mt-auto flex flex-wrap gap-2 pt-2 pointer-coarse:gap-y-0"
           >
             {tags.map((tag) => (
               <li key={tag.label}>

@@ -14,7 +14,6 @@ import { toCardProps } from "./postCardProps";
 import { facetsFromPosts, TagFilter } from "./TagFilter";
 
 interface SectionCopy {
-  eyebrow: string;
   title: string;
   description: string;
   emptyIcon: ReactNode;
@@ -25,18 +24,16 @@ interface SectionCopy {
 
 export const SECTION_COPY: Record<Section, SectionCopy> = {
   personal: {
-    eyebrow: "Reflections",
     title: "Personal Blog",
-    description: "Life updates, philosophical reflections, and what I’m currently learning beyond the screen.",
+    description: "Sometimes I write here 👀.",
     emptyIcon: <LuPenLine />,
     emptyTitle: "The first entry is on its way",
     emptyDescription: "I’m still gathering my thoughts. Check back soon for the first story.",
   },
   engineering: {
-    eyebrow: "~/engineering-blog",
     title: "Engineering Blog",
     description:
-      "Some insights from my time in the “field”, and lessons learned from both development and (regrettably) production.",
+      "Apparently I do this for a living? Some insights from the “field”, tech dives, and maybe some sneak peeks at stuff I’m working on.",
     emptyIcon: <LuTerminal />,
     emptyTitle: "Under construction",
     emptyDescription: "Check back soon for the first publication.",
@@ -63,7 +60,7 @@ export async function SectionListing({ section, page, tag }: { section: Section;
     getPosts({ section, page, pageSize: LISTING_PAGE_SIZE, tag }),
     getPosts({ section, page: 1, pageSize: 50 }),
   ]);
-  const facets = facetsFromPosts(facetSource.data);
+  const facets = facetsFromPosts(facetSource.data, tag);
   const activeName = facets.find((f) => f.slug === tag)?.name ?? tag;
   const { totalPages, total } = list.meta;
 
@@ -71,7 +68,7 @@ export async function SectionListing({ section, page, tag }: { section: Section;
     <>
       <div className="section-motif">
         <PageContainer className="pt-12 pb-10 sm:pt-16">
-          <SectionHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description} />
+          <SectionHeader title={copy.title} description={copy.description} />
         </PageContainer>
       </div>
       <PageContainer className="pb-16">

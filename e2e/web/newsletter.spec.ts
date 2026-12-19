@@ -33,10 +33,10 @@ test.describe("newsletter", () => {
     await expect(page.getByRole("heading", { name: "You're unsubscribed" })).toBeVisible();
   });
 
-  test("home and post-end forms are wired; the footer one is hidden where a CTA exists", async ({ page }) => {
+  test("home and post-end forms are wired", async ({ page }) => {
     test.skip(!hasMailLog(), "needs API_LOG_FILE (console mailer output)");
     await page.goto("/");
-    await expect(page.getByRole("contentinfo").locator("form")).toHaveCount(0);
+    await expect(page.getByRole("contentinfo").locator("form")).toHaveCount(1);
     const email = uniqueEmail("home");
     await page.locator("#newsletter").getByLabel("Email address").fill(email);
     await page.locator("#newsletter").getByRole("button", { name: "Subscribe" }).click();
@@ -44,7 +44,7 @@ test.describe("newsletter", () => {
     await mailLink(email, /newsletter\/confirm\?token=/);
 
     await page.goto(`/engineering/${ENGINEERING_SLUG}`);
-    await expect(page.getByRole("contentinfo").locator("form")).toHaveCount(0);
+    await expect(page.getByRole("contentinfo").locator("form")).toHaveCount(1);
     const postForm = page.getByRole("region", { name: /Get the next one by email/ });
     await postForm.getByLabel("Email address").fill("not-an-email");
     await postForm.getByRole("button", { name: "Subscribe" }).click();

@@ -106,8 +106,13 @@ test.describe("sign up, verify, sign in, account", () => {
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(page.getByText("Your current password is incorrect.")).toBeVisible();
 
-    // sign out
-    await page.getByRole("button", { name: "Sign out" }).click();
+    // sign out from the header, after a confirmation
+    await header.getByRole("button", { name: "Sign out" }).click();
+    const dialog = page.getByRole("dialog", { name: "Sign out?" });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+    await header.getByRole("button", { name: "Sign out" }).click();
+    await dialog.getByRole("button", { name: "Sign out" }).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.locator("header").getByRole("link", { name: "Sign in" })).toBeVisible();
     await page.goto("/account");

@@ -10,6 +10,7 @@ import { authClient } from "@/lib/auth-client";
 import { withBase } from "@/lib/base-path";
 import { fieldErrorsFromZod, type FieldErrors } from "@/lib/errors";
 import { NotAuthorised } from "./not-authorised";
+import { SocialButtons } from "./social-buttons";
 
 const LoginSchema = z.object({
   email: z.string().trim().min(1, "Enter your email address.").pipe(z.email("Enter a valid email address.")),
@@ -110,6 +111,7 @@ export function LoginForm({ next, notice }: { next: string; notice: string | nul
           {busy ? "Signing in…" : "Sign in"}
         </Button>
       </form>
+      <SocialButtons next={next} />
     </div>
   );
 }

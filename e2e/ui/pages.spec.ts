@@ -145,6 +145,16 @@ test("mobile menu is an accessible disclosure", async ({ page }) => {
   await expect(button).toHaveAttribute("aria-expanded", "false");
 });
 
+test("tapping outside the mobile menu only closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  const button = page.getByRole("button", { name: "Menu" });
+  await button.click();
+  await page.mouse.click(180, 700);
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test("touch targets are at least 44px on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto("/");

@@ -147,36 +147,71 @@
 
 /* ---------------------------------------------------------------------------------------------------------------
  * Lexical editor host. The editor package styles itself from `--color-*` vars + `prefers-color-scheme` media
- * queries (OS preference). We override the variables from the admin's own theme class so both agree, and bridge the
- * icon inversion when the admin theme differs from the OS theme. Used as-is otherwise.
+ * queries (OS preference). We point those vars at the admin's own tokens (so they follow the theme toggle, not the OS)
+ * and restyle the chrome to match the dashboard. Only colours/spacing/fonts change; no behaviour.
+ * `html:root` outranks the package's `:root` inside its dark media query.
  * ------------------------------------------------------------------------------------------------------------- */
-html:not(.dark) {
-  --color-bg-primary: #eee; --color-bg-surface: #fff; --color-bg-secondary: #222; --color-bg-button: #ddd;
-  --color-bg-button-hover: #ccc; --color-bg-hover: #eee; --color-bg-active: rgba(223, 232, 250, 0.3);
-  --color-bg-input: #eee; --color-bg-code: #222; --color-text-primary: #000; --color-text-secondary: #5a5a5a;
-  --color-text-tertiary: #6b6b6b; --color-text-heading: #333; --color-text-body: #050505; --color-text-code: #fff;
-  --color-text-button: #222; --color-text-muted: #666; --color-text-placeholder: #6b6b6b;
-  --color-border: #e8e8e8; --color-border-input: rgba(0, 0, 0, 0.075); --color-divider: #eee;
-  --color-accent: rgb(60, 132, 244); --color-accent-hover: rgb(33, 111, 219); --color-accent-bg: rgb(223, 232, 250);
-  --color-link: rgb(33, 111, 219); --color-overlay: rgba(255, 255, 255, 0.5); --color-overlay-bg: rgba(255, 255, 255, 0.9);
-  --color-switch-bg: rgb(206, 208, 212); --color-switch-active: rgb(24, 119, 242);
-  --color-accent-shadow: rgb(180, 213, 255); --color-keyword: rgb(241, 118, 94);
+html:root {
+  --color-bg-primary: var(--c-panel); --color-bg-surface: var(--c-panel); --color-bg-secondary: var(--c-panel-2);
+  --color-bg-button: var(--c-panel-2); --color-bg-button-hover: var(--c-edge); --color-bg-hover: var(--c-panel-2);
+  --color-bg-active: var(--c-brand-soft); --color-bg-input: var(--c-panel); --color-bg-code: var(--c-panel-2);
+  --color-text-primary: var(--c-ink); --color-text-secondary: var(--c-muted); --color-text-tertiary: var(--c-muted);
+  --color-text-heading: var(--c-ink); --color-text-body: var(--c-ink); --color-text-code: var(--c-ink);
+  --color-text-button: var(--c-ink); --color-text-muted: var(--c-muted); --color-text-placeholder: var(--c-muted);
+  --color-border: var(--c-edge); --color-border-input: var(--c-edge-strong); --color-divider: var(--c-edge);
+  --color-accent: var(--c-brand); --color-accent-hover: var(--c-brand-hover); --color-accent-bg: var(--c-brand-soft);
+  --color-accent-shadow: var(--c-brand-soft); --color-link: var(--c-brand); --color-error: var(--c-danger);
+  --color-overlay: var(--c-edge); --color-overlay-bg: var(--c-panel); --color-shadow-light: rgb(15 20 30 / 0.18);
+  --color-switch-bg: var(--c-edge-strong); --color-switch-active: var(--c-brand);
+  --color-selection: color-mix(in srgb, var(--c-brand) 30%, transparent);
 }
-html.dark {
-  --color-bg-primary: #1e1e1e; --color-bg-surface: #2d2d2d; --color-bg-secondary: #1a1a1a; --color-bg-button: #3a3a3a;
-  --color-bg-button-hover: #4a4a4a; --color-bg-hover: #3a3a3a; --color-bg-active: rgba(60, 132, 244, 0.3);
-  --color-bg-input: #3a3a3a; --color-bg-code: #1a1a1a; --color-text-primary: #e0e0e0; --color-text-secondary: #a0a0a0;
-  --color-text-tertiary: #909090; --color-text-heading: #d0d0d0; --color-text-body: #e0e0e0; --color-text-code: #e0e0e0;
-  --color-text-button: #e0e0e0; --color-text-muted: #999; --color-text-placeholder: #8a8a8a;
-  --color-border: #404040; --color-border-input: rgba(255, 255, 255, 0.075); --color-divider: #3a3a3a;
-  --color-accent: rgb(80, 152, 255); --color-accent-hover: rgb(100, 170, 255); --color-accent-bg: rgb(40, 70, 120);
-  --color-link: rgb(100, 170, 255); --color-overlay: rgba(0, 0, 0, 0.5); --color-overlay-bg: rgba(45, 45, 45, 0.9);
-  --color-switch-bg: rgb(80, 80, 85); --color-switch-active: rgb(40, 140, 255);
-  --color-accent-shadow: rgb(40, 80, 140); --color-keyword: rgb(255, 150, 120);
-}
-.editor-host .editor-shell { color: var(--c-ink); }
+
 .editor-host { --editor-min-height: 28rem; }
-.editor-host .editor-container { min-height: var(--editor-min-height); }
+.editor-host .editor-shell { color: var(--c-ink); background: transparent; font-family: var(--font-sans); }
+.editor-host .editor-container { min-height: var(--editor-min-height); background: transparent; }
+
+/* Toolbar: a flat strip across the top of the card, like the dashboard's table headers. Sticks under the save bar. */
+.editor-host .toolbar {
+  height: auto; min-height: 2.75rem; margin: 0; padding: 0.375rem 0.5rem; align-items: center;
+  background: var(--c-panel-2); border-bottom: 1px solid var(--c-edge);
+}
+@media (min-width: 1024px) { .editor-host .toolbar { top: 7.25rem; } }
+.editor-host button.toolbar-item { border-radius: var(--radius-ctl); padding: 0.375rem; color: var(--c-ink); }
+.editor-host button.toolbar-item:hover:not([disabled]) { background: var(--c-edge); }
+.editor-host button.toolbar-item.active { background: var(--c-brand-soft); }
+.editor-host button.toolbar-item i.format { opacity: 0.75; }
+.editor-host .toolbar .toolbar-item:focus { outline: none; }
+.editor-host .toolbar .toolbar-item:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 1px; }
+.editor-host .toolbar .divider { background: var(--c-edge); margin: 0.25rem; }
+
+/* Writing area */
+.editor-host .ContentEditable__root { font-size: 1rem; line-height: 1.7; padding: 1.25rem 1.5rem 2.5rem; }
+.editor-host .ContentEditable__placeholder { color: var(--c-muted); top: 1.25rem; left: 1.5rem; font-size: 1rem; }
+.editor-host .PlaygroundEditorTheme__h1 { color: var(--c-ink); font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
+.editor-host .PlaygroundEditorTheme__h2 { color: var(--c-ink); font-size: 1.375rem; font-weight: 700; text-transform: none; }
+.editor-host .PlaygroundEditorTheme__h3 { color: var(--c-ink); font-size: 1.125rem; font-weight: 600; text-transform: none; }
+.editor-host .PlaygroundEditorTheme__quote { color: var(--c-muted); border-left-color: var(--c-edge-strong); font-size: inherit; }
+.editor-host .PlaygroundEditorTheme__link { color: var(--c-brand); text-decoration: underline; text-underline-offset: 2px; }
+.editor-host :is(.PlaygroundEditorTheme__textCode, .PlaygroundEditorTheme__code) { background-color: var(--c-panel-2); border-radius: 4px; }
+
+/* Bottom action buttons (mic, import/export, clear, lock, markdown): quiet ghost buttons instead of grey pills. */
+.editor-host .actions { margin: 0; padding: 0.5rem 0.75rem; border-top: 1px solid var(--c-edge); }
+.editor-host .action-button { background: transparent; border-radius: var(--radius-ctl); padding: 0.375rem 0.5rem; }
+.editor-host .action-button:hover { background: var(--c-panel-2); }
+
+/* Popups the package portals to <body> */
+.dropdown, .link-editor, .floating-text-format-popup, .typeahead-popover {
+  background-color: var(--c-panel) !important; box-shadow: var(--shadow-pop) !important;
+}
+.dropdown .item:hover, .floating-text-format-popup button.popup-item:hover:not([disabled]) { background-color: var(--c-panel-2) !important; }
+
+/* Icons are black SVGs the package inverts only for the OS dark preference; follow the admin theme instead. */
+html:not(.dark) :is(.editor-shell, .dropdown, .link-editor, .floating-text-format-popup, .typeahead-popover, .draggable-block-menu) :is(i, .icon, .link-edit, .link-trash, .link-cancel, .link-confirm) {
+  filter: none;
+}
+html.dark :is(.editor-shell, .dropdown, .link-editor, .floating-text-format-popup, .typeahead-popover, .draggable-block-menu) :is(i, .icon, .link-edit, .link-trash, .link-cancel, .link-confirm) {
+  filter: invert(1);
+}
 
 /* Respect the OS "reduce motion" setting: no spinners/skeleton pulses/transitions beyond a single instant frame. */
 @media (prefers-reduced-motion: reduce) {

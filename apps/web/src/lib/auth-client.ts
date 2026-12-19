@@ -14,6 +14,8 @@ export function getAuthClient() {
 export const SOCIAL_PROVIDERS = [
   ...(isOn(process.env.NEXT_PUBLIC_AUTH_GOOGLE) ? (["google"] as const) : []),
   ...(isOn(process.env.NEXT_PUBLIC_AUTH_GITHUB) ? (["github"] as const) : []),
+  ...(isOn(process.env.NEXT_PUBLIC_AUTH_LINKEDIN) ? (["linkedin"] as const) : []),
+  ...(isOn(process.env.NEXT_PUBLIC_AUTH_DISCORD) ? (["discord"] as const) : []),
 ];
 
 function isOn(v: string | undefined) {
@@ -24,6 +26,22 @@ export interface AuthFailure {
   code?: string;
   status?: number;
   message?: string;
+}
+
+/** Message for the `?error=<code>` Better Auth appends when a social sign-in is refused. */
+export function socialErrorMessage(code: string): string {
+  switch (code) {
+    case "email_not_verified":
+      return "Please verify your email address first. We've sent you a verification link.";
+    case "account_not_linked":
+      return "An account with this email already exists, but the email isn't verified. Sign in with your password or the method you used before.";
+    case "email_not_found":
+      return "That account didn't share an email address, so we can't sign you in with it.";
+    case "USER_BANNED":
+      return "This account has been suspended.";
+    default:
+      return "Social sign-in didn't complete. Please try again or use your email.";
+  }
 }
 
 /** Human message for a Better Auth error (never leaks internals, never distinguishes unknown email from wrong password). */

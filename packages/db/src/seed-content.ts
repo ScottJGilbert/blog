@@ -107,7 +107,8 @@ export interface SeedPost {
   content: LexicalJson;
 }
 
-const pic = (seed: string, w = 1600, h = 900) => `https://picsum.photos/seed/${seed}/${w}/${h}`;
+/** CC0 photos (found through openverse.org) served by the web app from `apps/web/public/demo`. */
+const pic = (name: string) => `/demo/${name}.webp`;
 
 export const SEED_POSTS: SeedPost[] = [
   {
@@ -117,8 +118,8 @@ export const SEED_POSTS: SeedPost[] = [
     status: "published",
     publishedAt: "2026-09-12T17:30:00.000Z",
     tags: ["dinner", "vegetarian"],
-    cover: { url: pic("mushroom-ragu"), alt: "A bowl of pappardelle with a dark mushroom ragu" },
-    excerpt: "Serves 4 · 15 min prep · 35 min cook. Deeply savoury, on the table in under an hour.",
+    cover: { url: pic("mushroom-ragu"), alt: "A plate of ribbon pasta topped with browned mushrooms" },
+    excerpt: "Serves 4 · 15 min prep · 35 min cook. Deeply savory, on the table in under an hour.",
     content: doc(
       `## Ingredients
 
@@ -143,7 +144,7 @@ export const SEED_POSTS: SeedPost[] = [
 
 ## Notes
 
-Don't crowd the pan when browning: steamed mushrooms never get that savoury depth. Keeps for 3 days in the fridge and freezes well.
+Don't crowd the pan when browning: steamed mushrooms never get that savory depth. Keeps for 3 days in the fridge and freezes well.
 `,
     ),
   },
@@ -154,7 +155,7 @@ Don't crowd the pan when browning: steamed mushrooms never get that savoury dept
     status: "published",
     publishedAt: "2026-08-29T14:00:00.000Z",
     tags: ["baking"],
-    cover: { url: pic("brown-butter-cookies"), alt: "Chocolate chip cookies cooling on a wire rack" },
+    cover: { url: pic("chocolate-chip-cookies"), alt: "A stack of chocolate chip cookies on a striped towel" },
     excerpt: "Makes 18 · 20 min prep · 12 min bake. Nutty, chewy, with crisp edges.",
     content: doc(
       `## Ingredients
@@ -171,14 +172,14 @@ Don't crowd the pan when browning: steamed mushrooms never get that savoury dept
 
 ## Method
 
-1. Melt the butter in a light-coloured pan and keep cooking until it foams and smells nutty, about 5 minutes. Cool for 15 minutes.
+1. Melt the butter in a light-colored pan and keep cooking until it foams and smells nutty, about 5 minutes. Cool for 15 minutes.
 2. Whisk both sugars into the butter, then the egg, yolk and vanilla.
 3. Fold in the flour, bicarbonate and salt, then the chocolate. Chill the dough for at least 1 hour.
 4. Scoop onto lined trays and bake at 180 °C (160 °C fan) for 11–12 minutes. Leave on the tray for 5 minutes.
 
 ## Notes
 
-Flake salt on top straight out of the oven is worth the extra step.
+Flaky salt on top straight out of the oven is worth the extra step.
 `,
     ),
   },
@@ -189,7 +190,7 @@ Flake salt on top straight out of the oven is worth the extra step.
     status: "published",
     publishedAt: "2026-09-18T09:00:00.000Z",
     tags: ["typescript", "api-design"],
-    cover: { url: pic("typed-client"), alt: "Abstract grid of interlocking blocks" },
+    cover: { url: pic("toy-bricks"), alt: "Colorful interlocking toy bricks" },
     excerpt: "One zod schema per DTO, one fetch wrapper, and a client that works in React Server Components and in the browser without ceremony.",
     content: doc(
       `One of the cheapest ways to keep a full-stack app honest is to define every request and response **once**, as a schema, and make both sides import it. This post walks through the small client I use for this blog's API.
@@ -211,7 +212,7 @@ export type PostSummary = z.infer<typeof PostSummarySchema>;
 
 The API validates incoming data with the same schemas it later exports, so a breaking change is a compile error in the web app rather than a production incident.
 
-## One wrapper, three behaviours
+## One wrapper, three behaviors
 
 The client is a thin layer over \`fetch\` that does three things:
 
@@ -265,7 +266,7 @@ Because the call is plain \`fetch\`, the framework's cache and tag invalidation 
     status: "published",
     publishedAt: "2026-08-27T08:30:00.000Z",
     tags: ["postgres", "search", "performance"],
-    cover: { url: pic("fts-ranking"), alt: "Index cards sorted on a desk" },
+    cover: { url: pic("card-catalog"), alt: "Rows of labeled wooden drawers in a library card catalog" },
     content: doc(
       `You do not need a separate search service for a blog. Postgres ships with a capable full-text engine, and a **generated column** keeps the index in sync for free.
 
@@ -326,13 +327,13 @@ Ranking is a weighted sum of term frequencies. Roughly,`,
     status: "published",
     publishedAt: "2026-07-09T10:15:00.000Z",
     tags: ["postgres", "pgvector", "search"],
-    cover: { url: pic("hybrid-search"), alt: "Two overlapping gradient circles" },
+    cover: { url: pic("overlapping-lights"), alt: "Overlapping circles of colored, out-of-focus light" },
     content: doc(
       `Keyword search is precise, vector search is forgiving. Fusing both gives results that feel *smart* without losing exact matches.
 
 ## Embeddings in the database
 
-With the \`pgvector\` extension an embedding is just a column, and an HNSW index makes nearest-neighbour search fast:
+With the \`pgvector\` extension an embedding is just a column, and an HNSW index makes nearest-neighbor search fast:
 
 \`\`\`sql
 CREATE EXTENSION IF NOT EXISTS vector;
@@ -364,9 +365,9 @@ With \`k = 60\` the exact constant hardly matters; what matters is that a docume
 
 If no embedding provider is configured the site simply uses full-text ranking. Related posts fall back to tag overlap. Nothing breaks; it just feels a little less clever.
 
-A short talk on the subject:
+A talk on the subject, from POSETTE 2024:
 `,
-      youtube("dQw4w9WgXcQ"),
+      youtube("TI5tNC2XtPM"),
       p("Whatever you pick, measure with real queries from your logs rather than intuition."),
     ),
   },
@@ -377,7 +378,7 @@ A short talk on the subject:
     status: "published",
     publishedAt: "2026-09-02T06:45:00.000Z",
     tags: ["life", "writing"],
-    cover: { url: pic("slow-morning"), alt: "Steam rising from a mug beside a window" },
+    cover: { url: pic("morning-tea"), alt: "Steam rising from a glass cup of tea on a sunlit table" },
     content: doc(
       `I woke before the alarm today, which almost never happens, and decided not to reach for my phone.
 
@@ -389,7 +390,7 @@ The kettle takes four minutes. I used to fill that time with headlines; today I 
 
 A few things I noticed:
 
-- the neighbour's cat has a new routine,
+- the neighbor's cat has a new routine,
 - the radiator ticks twice before it warms up,
 - my handwriting is worse than I remembered.
 
@@ -399,7 +400,7 @@ A few things I noticed:
 
 Because mornings like this one slip away. Writing a post is a small way of making an hour *last*.
 `,
-      paragraph(inlineText("Written on "), datetime("2026-09-02T06:45:00.000Z"), inlineText(" with thanks to "), mention("Maya"), inlineText(" for the book recommendation "), emoji(":)", "happysmile"), inlineText(".")),
+      paragraph(inlineText("Written on "), datetime("2026-09-02T00:00:00.000Z"), inlineText(", with thanks to "), mention("Maya"), inlineText(" for the book recommendation. "), emoji(":)", "happysmile")),
       paragraph(inlineText("Filed under "), hashtag("#slowliving"), inlineText(", or perhaps "), keyword("gratitude"), inlineText(".")),
     ),
   },
@@ -410,13 +411,13 @@ Because mornings like this one slip away. Writing a post is a small way of makin
     status: "published",
     publishedAt: "2026-06-14T12:00:00.000Z",
     tags: ["writing", "web"],
-    cover: { url: pic("rebuild-blog"), alt: "A desk with a laptop and handwritten notes" },
+    cover: { url: pic("laptop-wireframes"), alt: "A closed laptop beside a notebook of hand-drawn wireframes on a wooden desk" },
     content: doc(
       `This blog started life as a single-page experiment. A year later it has an API, an admin app and a newsletter. Here is what I would tell my past self.
 
 ## Start with the content format
 
-I spent weeks on styling before I realised the *shape of the data* mattered more. Storing posts as structured JSON, not HTML, meant I could render them on the server, send them in email and index them for search from the same source.
+I spent weeks on styling before I realized the *shape of the data* mattered more. Storing posts as structured JSON, not HTML, meant I could render them on the server, send them in email and index them for search from the same source.
 
 ## A checklist I wish I had kept
 
@@ -428,15 +429,14 @@ I spent weeks on styling before I realised the *shape of the data* mattered more
 
 `,
       paragraph(inlineText("The single most useful rule was "), mark("write for one specific reader", "rule-1"), inlineText(".")),
-      image(pic("rebuild-desk", 1200, 675), "Notebook with a sketch of the site layout", "My first sketch of the site: the layout survived, the colours did not.", 1200, 675),
+      image(pic("wireframe-sketch"), "Notebook with a sketch of a site layout", "My first sketch of the site: the layout survived, the colors did not.", 1200, 675),
       `
 ## Keep it boring
 
 Boring technology is a gift to your future self. I would rather spend the weekend writing than debugging a clever build.
 
-Read more on [keeping a small web footprint](https://example.com/small-web) or just [say hello](mailto:hello@example.com).
+Read more on [keeping a small web footprint](https://neustadt.fr/essays/the-small-web/) or just [say hello](mailto:hello@scottgilbert.dev).
 `,
-      paragraph(special("[draft]")),
     ),
   },
   {
@@ -446,13 +446,13 @@ Read more on [keeping a small web footprint](https://example.com/small-web) or j
     status: "published",
     publishedAt: "2026-05-03T17:20:00.000Z",
     tags: ["travel", "outdoors"],
-    cover: { url: pic("cascades-trail"), alt: "A narrow trail climbing through pine forest" },
+    cover: { url: pic("tent-sunrise"), alt: "A tent pitched on a grassy mountainside at sunrise" },
     content: doc(
       `Three days, one tent and far too many snacks. These are the notes I scribbled at the end of each day.
 
 ## Day one: the long climb
 
-We started at 7 a.m. and gained 1,200 metres before lunch. The forest was so quiet I could hear my own boots.
+We started at 7 a.m. and gained 1,200 meters before lunch. The forest was so quiet I could hear my own boots.
 
 1. Fill every bottle at the trailhead.
 2. Start slower than feels necessary.
@@ -460,7 +460,7 @@ We started at 7 a.m. and gained 1,200 metres before lunch. The forest was so qui
 
 ## Day two: the ridge
 `,
-      image(pic("cascades-ridge", 1200, 800), "A ridge line at sunrise with low clouds in the valley", "Sunrise from the ridge, 5:48 a.m.", 1200, 800),
+      image(pic("ridge-mist"), "Layered mountain ridges at sunrise with mist in the valleys", "Sunrise from the ridge, 5:48 a.m.", 1200, 800),
       `
 The wind picked up around noon. We sat behind a boulder and ate cold noodles; I have never enjoyed a meal more.
 
@@ -494,6 +494,7 @@ Knees complain, spirits soar. A rough packing list for next time:
 - reports with a moderation queue
 `,
       figma("AbCdEfGhIjKlMnOpQrStUv"),
+      paragraph(special("[draft]")),
     ),
   },
 ];

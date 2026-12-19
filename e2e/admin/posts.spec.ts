@@ -133,3 +133,74 @@ test("schedule dialog shows the time zone and rejects past times", async ({ page
     await apiJson(page, "DELETE", `/admin/posts/${created.id}`).catch(() => {});
   }
 });
+
+test.describe("JSON editor", () => {
+  const block = (type: string, text: string) => ({
+    type,
+    version: 1,
+    children: text ? [{ type: "text", version: 1, text, detail: 0, format: 0, mode: "normal", style: "" }] : [],
+    direction: null,
+    format: "",
+    indent: 0,
+  });
+  const doc = (...children: unknown[]) => ({ root: { type: "root", version: 1, direction: null, format: "", indent: 0, children } });
+
+  test("applies JSON to a published post, which then saves and reloads", async ({ page }) => {
+    const created = await apiJson<{ id: string }>(page, "POST", "/admin/posts", {
+      title: `JSON ${Date.now()}`,
+      section: "personal",
+      tags: [],
+      status: "published",
+      content: doc(block("paragraph", "Original body")),
+    });
+    try {
+      await page.goto(`${BASE}/posts/${created.id}`);
+      const body = page.locator(".editor-shell [contenteditable='true']").first();
+      await expect(body).toContainText("Original body", { timeout: 20_000 });
+
+      await page.getByRole("button", { name: "More post actions" }).click();
+      await page.getByRole("menuitem", { name: "Edit JSON…" }).click();
+      const dlg = page.getByRole("dialog", { name: "Edit JSON" });
+      const code = dlg.getByRole("textbox", { name: "Lexical JSON" });
+      await expect(code).toContainText("Original body", { timeout: 20_000 });
+
+      // An unknown node type is listed and blocks Apply.
+      await code.fill(JSON.stringify(doc(block("paragraf", "Nope"))));
+      await dlg.getByRole("button", { name: "Apply" }).click();
+      await expect(dlg.getByText(/no node type "paragraf"/)).toBeVisible();
+
+      // Esc asks before throwing the edits away.
+      await code.press("Escape");
+      await page.getByRole("dialog", { name: "Discard JSON changes?" }).getByRole("button", { name: "Keep editing" }).click();
+      await expect(code).toContainText("paragraf");
+
+      // `page-break` is valid content that this editor cannot open: the old body comes back and the JSON is kept.
+      await code.fill(JSON.stringify(doc({ type: "page-break", version: 1 })));
+      await dlg.getByRole("button", { name: "Apply" }).click();
+      await expect(dlg.getByText(/could not open this content/)).toBeVisible({ timeout: 20_000 });
+      await expect(code).toContainText("page-break");
+      await expect(body).toContainText("Original body", { timeout: 20_000 });
+
+      // A `.lexical` export loads, is formatted, and applies as an unsaved change.
+      await dlg.getByLabel("JSON file").setInputFiles({
+        name: "post.lexical",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify({ editorState: doc(block("paragraph", "Imported body")), source: "Playground", version: "0.40.0" })),
+      });
+      await expect(code).toContainText("Imported body");
+      await expect(code).not.toContainText("editorState");
+      await dlg.getByRole("button", { name: "Apply" }).click();
+      await expect(dlg).toBeHidden({ timeout: 20_000 });
+      await expect(body).toContainText("Imported body");
+      await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+
+      await page.getByRole("button", { name: "Save changes" }).click();
+      await expect(page.getByRole("status").filter({ hasText: /Saved at/ })).toBeVisible();
+      await page.reload();
+      await expect(body).toContainText("Imported body", { timeout: 20_000 });
+      await expect(body).not.toContainText("Original body");
+    } finally {
+      await apiJson(page, "DELETE", `/admin/posts/${created.id}`).catch(() => {});
+    }
+  });
+});

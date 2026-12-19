@@ -17,7 +17,7 @@ export default function NewsletterCta() {
           <NewsletterSignup
             source="home"
             title="Don’t miss the next one ✉️"
-            description="Be the first to hear about new posts, recipes, and other updates."
+            description="Be the first to hear about new posts, recipes, and other updates. You’ll need a free account to subscribe."
             className="border-0 shadow-none"
           />
         </div>

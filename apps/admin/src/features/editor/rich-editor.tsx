@@ -31,7 +31,7 @@ const LazyEditor = dynamic<RichEditorProps>(() => import("./editor-impl"), {
  * Here only the editor panel is replaced; the stored content is never touched (the editor reports nothing, so the
  * form keeps the content it loaded) and the other fields stay editable.
  */
-class EditorBoundary extends Component<{ children: ReactNode }, { error: Error | null; attempt: number }> {
+class EditorBoundary extends Component<{ children: ReactNode; onError?: () => void }, { error: Error | null; attempt: number }> {
   state = { error: null as Error | null, attempt: 0 };
 
   static getDerivedStateFromError(error: Error) {
@@ -40,6 +40,7 @@ class EditorBoundary extends Component<{ children: ReactNode }, { error: Error |
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("Editor failed", error, info.componentStack);
+    this.props.onError?.();
   }
 
   render() {
@@ -62,9 +63,9 @@ class EditorBoundary extends Component<{ children: ReactNode }, { error: Error |
   }
 }
 
-export function RichEditor(props: RichEditorProps) {
+export function RichEditor({ onLoadError, ...props }: RichEditorProps & { onLoadError?: () => void }) {
   return (
-    <EditorBoundary>
+    <EditorBoundary onError={onLoadError}>
       <LazyEditor {...props} />
     </EditorBoundary>
   );

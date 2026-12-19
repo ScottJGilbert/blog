@@ -79,6 +79,10 @@
   color: var(--accent-soft-fg);
   border-bottom: 2px solid var(--accent);
 }
+.post-prose .ViewerTheme__specialText {
+  background-color: var(--accent-soft);
+  color: var(--accent-soft-fg);
+}
 .post-prose .ViewerTheme__hashtag {
   background-color: var(--accent-soft);
   color: var(--accent-soft-fg);
@@ -124,7 +128,7 @@
   border-color: var(--accent-fg);
 }
 
-/* ---- code (always a light surface: syntax-highlight colours in content are light-theme colours) ---- */
+/* ---- code (colours saved in content are light-theme colours; dark mode inverts them below) ---- */
 .post-prose pre.ViewerTheme__code {
   background-color: #fafafa;
   color: #2b2d33;
@@ -165,6 +169,20 @@
   color: #b0243f;
 }
 
+.dark .post-prose pre.ViewerTheme__code {
+  background-color: #16181d;
+  color: #e4e6eb;
+}
+.dark .post-prose pre.ViewerTheme__code::before {
+  background-color: #1f2228;
+  border-right-color: #363b44;
+  color: #9aa1ac;
+}
+/* Flip lightness, keep the hue. */
+.dark .post-prose pre.ViewerTheme__code span:is([style*="color"], [class*="ViewerTheme__token"]) {
+  filter: invert(1) hue-rotate(180deg) brightness(1.2);
+}
+
 /* ---- tables (wrapped by prepareContentHtml in a focusable scroll region) ---- */
 .post-table-wrap {
   max-width: 100%;
@@ -173,6 +191,8 @@
 }
 .post-prose .ViewerTheme__table {
   overflow: visible;
+  table-layout: auto;
+  width: 100%;
   margin: 0;
   font-size: 0.95em;
   line-height: 1.5;
@@ -182,6 +202,11 @@
   padding: 0.5em 0.75em;
   width: auto;
   overflow: visible;
+}
+/* Keep words whole: a table that gets too wide scrolls inside its wrapper. */
+.post-prose .ViewerTheme__tableCell,
+.post-prose .ViewerTheme__tableCell .ViewerTheme__link {
+  overflow-wrap: normal;
 }
 .post-prose .ViewerTheme__tableCell > :last-child {
   margin-bottom: 0;
@@ -245,4 +270,27 @@
 }
 .post-prose .katex {
   font-size: 1.08em;
+}
+
+/* Third-party embed placeholders (prepare-html.ts / EmbedGate): the state lines show only once the client knows the reader's choice. */
+.post-prose [data-gate] {
+  display: none;
+}
+.post-prose[data-consent="undecided"] [data-gate="undecided"],
+.post-prose[data-consent="rejected"] [data-gate="rejected"] {
+  display: revert;
+}
+.post-prose .bcf-embed[style*="center"] > .ViewerTheme__embedBlocked {
+  margin-inline: auto;
+}
+.post-prose .bcf-embed[style*="right"] > .ViewerTheme__embedBlocked {
+  margin-inline-start: auto;
+}
+.post-prose .ViewerTheme__embedBlocked a,
+.post-prose .ViewerTheme__embedBlocked button {
+  min-height: 2.75rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }

@@ -88,6 +88,10 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
       # every email lands in Mailpit (http://localhost:8025)
       MAILER_DRIVER: smtp
       SMTP_URL: smtp://mailpit:1025
@@ -136,6 +140,8 @@ services:
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-revalidate-secret}
       NEXT_PUBLIC_AUTH_GOOGLE: ${NEXT_PUBLIC_AUTH_GOOGLE:-}
       NEXT_PUBLIC_AUTH_GITHUB: ${NEXT_PUBLIC_AUTH_GITHUB:-}
+      NEXT_PUBLIC_AUTH_LINKEDIN: ${NEXT_PUBLIC_AUTH_LINKEDIN:-}
+      NEXT_PUBLIC_AUTH_DISCORD: ${NEXT_PUBLIC_AUTH_DISCORD:-}
 
   # ---- admin (Next.js, basePath /admin) ---------------------------------------------------------------------
   admin:
@@ -150,6 +156,10 @@ services:
       SITE_URL: ${PUBLIC_URL:-http://localhost:3000}
       NEXT_PUBLIC_SITE_URL: ${PUBLIC_URL:-http://localhost:3000}
       API_INTERNAL_URL: http://api:4000
+      NEXT_PUBLIC_AUTH_GOOGLE: ${NEXT_PUBLIC_AUTH_GOOGLE:-}
+      NEXT_PUBLIC_AUTH_GITHUB: ${NEXT_PUBLIC_AUTH_GITHUB:-}
+      NEXT_PUBLIC_AUTH_LINKEDIN: ${NEXT_PUBLIC_AUTH_LINKEDIN:-}
+      NEXT_PUBLIC_AUTH_DISCORD: ${NEXT_PUBLIC_AUTH_DISCORD:-}
 
   # ---- single origin entrypoint (mirrors Vercel Services routing) --------------------------------------------
   caddy:

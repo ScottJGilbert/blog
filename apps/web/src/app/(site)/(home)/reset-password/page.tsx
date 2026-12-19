@@ -15,7 +15,7 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
   const invalid = !token || typeof sp.error === "string";
   return (
     <AuthCard
-      title={invalid ? "This link has expired" : "Choose a new password"}
+      title={invalid ? "This link is invalid or has expired" : "Choose a new password"}
       description={invalid ? "Reset links work once and for one hour." : "Pick something at least 10 characters long."}
     >
       {invalid ? (

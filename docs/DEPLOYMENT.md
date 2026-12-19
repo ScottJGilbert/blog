@@ -66,8 +66,25 @@ Required: `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 random chars), `BETTER_AUT
 `API_INTERNAL_URL` (the API origin as seen from the web/admin server runtimes — normally `https://your-domain`), `REVALIDATE_SECRET`, `WEB_REVALIDATE_URL` (`https://your-domain/internal/revalidate`), `CRON_SECRET`.
 Mail: `MAILER_DRIVER=resend|smtp`, `RESEND_API_KEY` or `SMTP_URL`, `MAIL_FROM`.
 Media: `STORAGE_DRIVER=vercel-blob`, `BLOB_READ_WRITE_TOKEN`, and `NEXT_PUBLIC_MEDIA_HOST` (the blob store host) for web `next/image`.
-Optional: `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET` (+ `NEXT_PUBLIC_AUTH_GOOGLE=1` / `NEXT_PUBLIC_AUTH_GITHUB=1` for the buttons),
+Optional: social sign-in credentials (see "Social sign-in" below),
 `EMBEDDING_API_URL/KEY/MODEL` (semantic search/related posts), `LISTMONK_*` (see `docs/NEWSLETTERS.md`).
+### Social sign-in
+Each provider needs its `<NAME>_CLIENT_ID` + `<NAME>_CLIENT_SECRET` (API) and `NEXT_PUBLIC_AUTH_<NAME>=1` (shows the button on the site and the admin login; read at **build** time, so redeploy after changing it).
+`<NAME>` is `GOOGLE`, `GITHUB`, `LINKEDIN` or `DISCORD`. Register these callback URLs (the origin must equal `BETTER_AUTH_URL`), with `<name>` in lower case:
+
+* Production: `https://your-domain/api/auth/callback/<name>`
+* Local: `http://localhost:3000/api/auth/callback/<name>`
+
+| Provider | Where | Notes |
+| --- | --- | --- |
+| Google | [Google Cloud console](https://console.cloud.google.com/auth/clients) → OAuth client, type *Web application* | Configure the consent screen first and publish it; in *Testing* only listed test users can sign in. |
+| GitHub | [Developer settings](https://github.com/settings/developers) → *OAuth Apps* (not *GitHub Apps*) | Register one app for production and a second one for localhost. |
+| LinkedIn | [Developer portal](https://www.linkedin.com/developers/apps) → *Create app* | *Products* tab: add **Sign In with LinkedIn using OpenID Connect**. Callback URLs go in the *Auth* tab. |
+| Discord | [Developer portal](https://discord.com/developers/applications) → *New Application* → *OAuth2* | Callback URLs go in *Redirects*. No bot needed. |
+
+Vercel preview URLs are not registered with the providers, so use email + password there; scope the variables above to Production. Try each button once after setup.
+If a provider reports the email as unverified, the user must click our verification mail before getting a session. Signing in with another provider joins the existing account only when the email is verified on both sides.
+
 ### Adapters (self-hosted vs Supabase)
 The API reaches every swappable backend through one interface on `deps`, chosen by its own env var, so the same code runs under docker compose (plain Postgres, local disk) and on Vercel + Supabase. Auth is Better Auth in both environments.
 

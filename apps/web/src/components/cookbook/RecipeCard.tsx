@@ -74,7 +74,7 @@ export function RecipeCard({
             </p>
           )}
           {recipe.tags.length > 0 && (
-            <ul aria-label="Courses" className="relative z-10 flex flex-wrap gap-2">
+            <ul aria-label="Courses" className="relative z-10 flex flex-wrap gap-2 pointer-coarse:gap-y-0">
               {recipe.tags.map((t) => (
                 <li key={t.slug}>
                   <Tag href={listingHref("/cookbook", { tag: t.slug })}>{t.name}</Tag>

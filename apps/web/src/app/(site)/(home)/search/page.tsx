@@ -19,7 +19,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/search">): 
   const filtered = Boolean(sp.q || sp.tag || sp.section || sp.page);
   return {
     title: "Search",
-    description: "Search every post on the blog.",
+    description: "Search Scott Gilbert’s blog by keyword, topic or tag: personal reflections, engineering write-ups and recipes from the cookbook.",
     alternates: { canonical: "/search" },
     // The bare search page is a normal landing page; result pages are infinite, thin and not worth indexing.
     ...(filtered ? { robots: { index: false, follow: true } } : {}),
@@ -66,7 +66,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
     <>
       <div className="section-motif">
         <PageContainer className="pt-12 pb-8 sm:pt-16">
-          <SectionHeader eyebrow="Search" title="Search the blog" description="Find posts by keyword, topic or idea." />
+          <SectionHeader title="Search the blog" description="Find posts by keyword, topic or idea." />
           <form action="/search" method="get" role="search" className="mt-8 grid max-w-3xl gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end">
             {tag && <input type="hidden" name="tag" value={tag} />}
             <div>
@@ -134,6 +134,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
                     <li key={post.id}>
                       <PostCard
                         {...toCardProps(post)}
+                        headingLevel="h3"
                         snippet={snippets?.get(post.id) ? renderSnippet(snippets.get(post.id)!) : undefined}
                         priority={i === 0 && page === 1}
                       />
@@ -183,7 +184,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
               </Link>
               {", or the "}
               <Link prefetch={false} href="/cookbook" className="font-semibold text-accent underline underline-offset-4">
-                cookbook
+                Cookbook
               </Link>
               .
             </p>

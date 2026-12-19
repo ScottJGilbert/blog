@@ -37,7 +37,7 @@ type Status =
 export function NewsletterForm({
   onSubmit,
   title = "Subscribe to my newsletter!",
-  description = "Be the first to hear about new posts.",
+  description = "Be the first to hear about new posts. You’ll need a free account to subscribe.",
   submitLabel = "Subscribe",
   className,
 }: NewsletterFormProps) {

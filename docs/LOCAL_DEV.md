@@ -33,7 +33,7 @@ docker compose down                            # stop (keep data)   |   docker c
 * **`setup` service** (one-shot, runs before the apps): `pnpm install --frozen-lockfile`, `pnpm db:migrate`, `pnpm db:seed` (skip seeding with `SEED_DB=0`). After changing dependencies just run `docker compose up` again (or `docker compose run --rm setup`).
 * **Email**: `MAILER_DRIVER=smtp` to Mailpit. Sign up on the site, open Mailpit, click the verification link. (Accounts listed in `ADMIN_EMAILS`, default `admin@example.com`, become admins once verified.)
 * **Uploads**: stored in the `uploads` volume, served by the API at `/api/media/files/*`.
-* **Config**: override anything in a root `.env` (compose reads it automatically): `PORT` (public port, then also set `PUBLIC_URL`), `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `ADMIN_EMAILS`, `EMBEDDING_API_KEY` (enables semantic search/related posts), `GOOGLE_*`/`GITHUB_*`, `LISTMONK_*`, `LOG_LEVEL`, `WATCHPACK_POLLING=true` (if file watching is slow on macOS/Windows bind mounts).
+* **Config**: override anything in a root `.env` (compose reads it automatically): `PORT` (public port, then also set `PUBLIC_URL`), `PUBLIC_URL`, `BETTER_AUTH_SECRET`, `ADMIN_EMAILS`, `EMBEDDING_API_KEY` (enables semantic search/related posts), `GOOGLE_*`/`GITHUB_*`/`LINKEDIN_*`/`DISCORD_*` with the matching `NEXT_PUBLIC_AUTH_*=1`, `LISTMONK_*`, `LOG_LEVEL`, `WATCHPACK_POLLING=true` (if file watching is slow on macOS/Windows bind mounts).
 * Everything here is **development only**: the default secrets/passwords are public.
 
 ## Newsletters (listmonk)

@@ -6,3 +6,6 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@scottjgilbert/lexical-blog-editor@1.2.0'

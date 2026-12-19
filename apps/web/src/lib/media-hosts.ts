@@ -6,7 +6,7 @@
 export const MEDIA_HOSTS: string[] = [
   "*.public.blob.vercel-storage.com", // Vercel Blob storage driver (public stores)
   "*.blob.vercel-storage.com", // other Blob hosts (e.g. `<id>.blob.vercel-storage.com`)
-  "picsum.photos", // demo covers used by the seed data
+  "picsum.photos", // demo covers of databases seeded before the photos moved to public/demo
   ...(process.env.NEXT_PUBLIC_MEDIA_HOST ?? "")
     .split(",")
     .map((h) => h.trim())

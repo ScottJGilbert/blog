@@ -27,7 +27,8 @@ export function PostHeader({ post }: { post: PostDetail }) {
         </Link>
       </p>
       <h1 className="text-h1 text-fg">{post.title}</h1>
-      {post.excerpt && <p className="mt-4 text-lg text-muted sm:text-xl">{post.excerpt}</p>}
+      {/* A trailing "…" means the excerpt was cut from the body, which follows right below: don't say it twice. */}
+      {post.excerpt && !post.excerpt.endsWith("…") && <p className="mt-4 text-lg text-muted sm:text-xl">{post.excerpt}</p>}
 
       <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted">
         <span className="inline-flex items-center gap-2">
@@ -63,7 +64,7 @@ export function PostHeader({ post }: { post: PostDetail }) {
       </div>
 
       {post.tags.length > 0 && (
-        <ul aria-label="Tags" className="mt-5 flex flex-wrap gap-2">
+        <ul aria-label="Tags" className="mt-5 flex flex-wrap gap-2 pointer-coarse:gap-y-0">
           {post.tags.map((tag) => (
             <li key={tag.slug}>
               <Tag href={listingHref(`/${post.section}`, { tag: tag.slug })}>{tag.name}</Tag>

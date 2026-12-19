@@ -29,7 +29,7 @@ Convert the single Next.js blog frontend into a full-stack platform:
    under `experimentalServices` in root `vercel.json` (web `/`, admin `/admin`, api `/api`). Framework preset must be "Services".
    (Listmonk runs in a container host, e.g. Railway/Fly/Render — outside Vercel; only the API talks to it.)
 3. **Auth: Better Auth hosted in the Express API** (`/api/auth/*`), cookie sessions in Postgres, email+password, optional
-   Google/GitHub OAuth (enabled only when env vars are set), email verification + password reset through a mailer interface.
+   Google/GitHub/LinkedIn/Discord OAuth (enabled only when env vars are set), email verification + password reset through a mailer interface.
    Roles: `reader` (default), `admin`. Same-origin everywhere (dev emulates prod via Next rewrites) so no CORS needed for the first-party apps.
 4. **pgvector**: schema + HNSW index + pluggable embedding provider (OpenAI-compatible HTTP; disabled when `EMBEDDING_API_KEY` is unset).
    Hybrid search = Postgres full-text (always) fused with vector similarity (when embeddings exist). Related posts use vectors when available, otherwise tag/FTS overlap.
@@ -59,7 +59,7 @@ docs/         vercel.json     docker-compose.yml     .env.example (per app too)
 `DATABASE_URL` (default `postgres://blog:blog@localhost:5432/blog`), `TEST_DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
 (public origin, default `http://localhost:3000`), `SITE_URL` (default `http://localhost:3000`), `API_PORT=4000`,
 `API_BASE_PATH=/api`, `API_INTERNAL_URL` (server-side URL web/admin use to reach the API; default `http://localhost:4000`),
-`ADMIN_EMAILS` (comma list; accounts with these emails become `admin` on signup), `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`,
+`ADMIN_EMAILS` (comma list; accounts with these emails become `admin` on signup), `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`, `LINKEDIN_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`,
 `MAILER_DRIVER=console|smtp|resend`, `SMTP_URL`, `RESEND_API_KEY`, `MAIL_FROM`,
 `STORAGE_DRIVER=local|vercel-blob|supabase`, `VECTOR_DRIVER=pgvector|supabase`, `BLOB_READ_WRITE_TOKEN`, `EMBEDDING_API_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` (default `text-embedding-3-small`),
 `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_WEBHOOK_SECRET`,

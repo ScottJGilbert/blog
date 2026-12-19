@@ -270,6 +270,13 @@
     scroll-padding-top: calc(var(--spacing-header) + 1rem);
   }
 
+  /* Open mobile menu: the page behind it must not scroll. */
+  @media (width < 64rem) {
+    html:has([data-nav-backdrop]) {
+      overflow: hidden;
+    }
+  }
+
   /* Smooth anchor scrolling only for people who have not asked for less
      motion. data-scroll-behavior lets Next.js suspend it during navigations. */
   @media (prefers-reduced-motion: no-preference) {

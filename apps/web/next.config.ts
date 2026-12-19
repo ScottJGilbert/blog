@@ -21,7 +21,7 @@ const csp = [
   `style-src 'self' 'unsafe-inline'${isPreview ? " https://vercel.live" : ""}`,
   "img-src 'self' data: blob: https:",
   `font-src 'self' data:${isPreview ? " https://vercel.live https://assets.vercel.com" : ""}`,
-  `connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com${isPreview ? " https://vercel.live https://vercel.com wss://ws-us3.pusher.com" : ""}${isProd ? "" : " ws: wss:"}`,
+  `connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com${isPreview ? " https://vercel.live https://vercel.com wss://ws-us3.pusher.com" : ""}${isProd ? "" : " ws: wss: http://localhost:4747"}`,
   `frame-src https://www.youtube-nocookie.com https://www.youtube.com https://www.figma.com https://platform.twitter.com${isPreview ? " https://vercel.live" : ""}`,
   "media-src 'self' https:",
   "object-src 'none'",
@@ -65,11 +65,6 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
           ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }] : []),
         ],
-      },
-      {
-        // KaTeX CSS + fonts (scripts/copy-katex.mjs): the path carries the package version, so they never change.
-        source: "/katex/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
     ];
   },

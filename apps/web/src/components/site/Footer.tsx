@@ -34,7 +34,6 @@ const FOOTER_GROUPS: FooterGroup[] = [
       },
       { label: "GitHub", href: "https://github.com/ScottJGilbert" },
       { label: "Portfolio", href: "https://scottgilbert.dev" },
-      { label: "Miracle Makers", href: "https://miracles.scottgilbert.dev" },
     ],
   },
   {
@@ -44,6 +43,7 @@ const FOOTER_GROUPS: FooterGroup[] = [
       { label: "Sitemap", href: "/sitemap.xml", native: true },
       { label: "Account", href: "/account", authOnly: true },
       { label: "Legal", href: "/legal" },
+      { label: "Cookies", href: "/cookies" },
     ],
   },
 ];
@@ -65,9 +65,6 @@ export default function Footer() {
             >
               {SITE_DOMAIN}
             </Link>
-            <p className="mt-3 max-w-sm text-muted">
-              Notes on engineering, making, cooking and life from {SITE_NAME}.
-            </p>
             <NewsletterSignup
               source="footer"
               className="mt-6 max-w-sm border-0! bg-transparent! p-0!"

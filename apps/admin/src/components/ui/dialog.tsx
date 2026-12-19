@@ -21,6 +21,8 @@ export interface DialogProps {
   size?: "sm" | "md" | "lg" | "xl";
   /** Click on the backdrop closes (default true). Set false for forms with unsaved input. */
   dismissOnBackdrop?: boolean;
+  /** Esc asks `onClose` instead of closing natively, so the owner can confirm first and keep the dialog open. */
+  guardClose?: boolean;
   /** Render as a side drawer (used by the mobile navigation). */
   drawer?: boolean;
   hideTitle?: boolean;
@@ -41,6 +43,7 @@ export function Dialog({
   footer,
   size = "md",
   dismissOnBackdrop = true,
+  guardClose = false,
   drawer = false,
   hideTitle = false,
 }: DialogProps) {
@@ -76,6 +79,18 @@ export function Dialog({
       onCancel={(e) => {
         // Esc: let the browser close the dialog, our onClose handler syncs the state.
         e.stopPropagation();
+        // (a dismissed file picker inside the dialog also bubbles a `cancel` event)
+        if (guardClose && e.target === ref.current) {
+          e.preventDefault();
+          onCloseRef.current();
+        }
+      }}
+      onKeyDown={(e) => {
+        // Browsers ignore `preventDefault()` on a repeated `cancel`; stopping the key press itself always works.
+        if (guardClose && e.key === "Escape" && !e.defaultPrevented) {
+          e.preventDefault();
+          onCloseRef.current();
+        }
       }}
       onMouseDown={(e) => {
         // `<dialog>` itself is only the target for backdrop clicks (content fills a child box)

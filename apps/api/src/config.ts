@@ -57,6 +57,10 @@ const EnvSchema = z.object({
   GOOGLE_CLIENT_SECRET: str,
   GITHUB_CLIENT_ID: str,
   GITHUB_CLIENT_SECRET: str,
+  LINKEDIN_CLIENT_ID: str,
+  LINKEDIN_CLIENT_SECRET: str,
+  DISCORD_CLIENT_ID: str,
+  DISCORD_CLIENT_SECRET: str,
   MAILER_DRIVER: z.enum(["console", "smtp", "resend"]).default("console"),
   SMTP_URL: str,
   RESEND_API_KEY: str,
@@ -111,7 +115,7 @@ export interface Config {
   authSecret: string;
   adminEmails: string[];
   requireEmailVerification: boolean;
-  social: { google?: OAuthCredentials; github?: OAuthCredentials };
+  social: Partial<Record<"google" | "github" | "linkedin" | "discord", OAuthCredentials>>;
   mailer: { driver: "console" | "smtp" | "resend"; smtpUrl?: string; resendApiKey?: string; from: string };
   /** `unconfigured`: running on Vercel without Vercel Blob; reads work, uploads answer 503 (the filesystem is read-only). */
   storage: { driver: "local" | "vercel-blob" | "supabase" | "unconfigured"; blobToken?: string; localDir: string };
@@ -243,6 +247,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     social: {
       google: oauth(e.GOOGLE_CLIENT_ID, e.GOOGLE_CLIENT_SECRET),
       github: oauth(e.GITHUB_CLIENT_ID, e.GITHUB_CLIENT_SECRET),
+      linkedin: oauth(e.LINKEDIN_CLIENT_ID, e.LINKEDIN_CLIENT_SECRET),
+      discord: oauth(e.DISCORD_CLIENT_ID, e.DISCORD_CLIENT_SECRET),
     },
     mailer: {
       driver: e.MAILER_DRIVER,

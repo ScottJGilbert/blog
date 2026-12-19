@@ -99,7 +99,11 @@ export const getRelated = cache(async (slug: string, limit = 3) => {
   }
 });
 
-export const getTags = cache(() => guarded(() => api.tags({ next: { revalidate: REVALIDATE.taxonomy } })));
+/** Tags worth browsing: the ones shared by at least two posts. */
+export const getTags = cache(async () => {
+  const tags = await guarded(() => api.tags({ next: { revalidate: REVALIDATE.taxonomy } }));
+  return tags.filter((t) => t.count >= 2);
+});
 
 export const getSitemap = cache(() => guarded(() => api.sitemap({ next: { revalidate: REVALIDATE.sitemap } })));
 
