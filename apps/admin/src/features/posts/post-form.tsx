@@ -339,12 +339,15 @@ export function PostForm({ initial, emptyDoc }: { initial: AdminPostDetail | nul
   useEffect(
     () => () => {
       if (deleted.current) return;
-      const d = draftRef.current;
-      const p = postRef.current;
-      const isDirty = snapshot(d) !== snapshot(savedRef.current);
-      if (isDirty && (p === null || p.status === "draft") && Object.keys(validateDraft(d)).length === 0 && d.title.trim()) {
-        void doSave("auto");
-      }
+      // Queue behind any save in flight, so a create that hasn't answered yet isn't sent a second time.
+      void chain.current.then(() => {
+        const d = draftRef.current;
+        const p = postRef.current;
+        const isDirty = snapshot(d) !== snapshot(savedRef.current);
+        if (isDirty && (p === null || p.status === "draft") && Object.keys(validateDraft(d)).length === 0 && d.title.trim()) {
+          return doSave("auto");
+        }
+      });
     },
     [doSave],
   );

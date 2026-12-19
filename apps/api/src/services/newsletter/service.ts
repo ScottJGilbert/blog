@@ -200,8 +200,14 @@ export function createNewsletterService(deps: Deps) {
       };
       if (input.content) assertValidContent(input.content);
       if (input.postId) {
-        const [p] = await db.select({ id: post.id }).from(post).where(eq(post.id, input.postId)).limit(1);
+        const [p] = await db
+          .select({ id: post.id, title: post.title, slug: post.slug, section: post.section, content: post.content, excerpt: post.excerpt, coverImageUrl: post.coverImageUrl, coverImageAlt: post.coverImageAlt })
+          .from(post)
+          .where(eq(post.id, input.postId))
+          .limit(1);
         if (!p) throw notFound("Post not found");
+        // Post-mode editors send no body: rebuild it from the (possibly newly chosen) post, as `create` does.
+        if (!next.content) next.content = contentFromPost(p, deps.config.siteUrl);
       }
       const [row] = await db.transaction(async (tx) => {
         const updated = await tx

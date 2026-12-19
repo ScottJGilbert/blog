@@ -17,7 +17,8 @@ export function NewsletterSignup({
 }) {
   const router = useRouter();
   async function onSubmit(email: string) {
-    router.push(`/login?email=${encodeURIComponent(email)}`);
+    // After sign-in, land on the account page's newsletter panel so the visitor can finish subscribing.
+    router.push(`/login?email=${encodeURIComponent(email)}&next=${encodeURIComponent("/account#newsletter-title")}`);
     await new Promise(() => {}); // stay "Subscribing…" until navigation lands
   }
   return (

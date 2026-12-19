@@ -7,7 +7,13 @@ export interface EmbeddingProvider {
   readonly enabled: boolean;
   readonly model: string;
   /** One vector (length 1536) per input, same order. Rejects when disabled or the upstream fails. */
-  embed(texts: string[]): Promise<number[][]>;
+  embed(texts: string[], opts?: EmbedOptions): Promise<number[][]>;
+}
+
+/** Per-call overrides, e.g. a short, no-retry budget for interactive search. */
+export interface EmbedOptions {
+  timeoutMs?: number;
+  retries?: number;
 }
 
 export class EmbeddingsDisabledError extends Error {

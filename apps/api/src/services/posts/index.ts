@@ -267,7 +267,8 @@ export function createPostsService(deps: Deps) {
       let vectorIds: string[] = [];
       if (deps.embeddings.enabled) {
         try {
-          const [vec] = await deps.embeddings.embed([text]);
+          // Short budget: the web client gives up after ~8 s, so a slow provider must not hold up the full-text results.
+          const [vec] = await deps.embeddings.embed([text], { timeoutMs: 2_000, retries: 0 });
           if (vec) {
             const hits = await deps.vectors.search(vec, {
               limit: CANDIDATES,

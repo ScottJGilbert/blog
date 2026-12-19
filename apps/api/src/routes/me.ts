@@ -6,6 +6,7 @@ import type { Deps } from "../deps";
 import { sanitizeDisplayName } from "../lib/text";
 import { parseBody } from "../lib/validate";
 import { requireUser } from "../middleware/auth";
+import { createSubscribersService } from "../services/subscribers";
 
 /** Subscription status of a signed-in user (matched by user id or by account email). */
 export async function getSubscriptionStatus(db: Database, u: { id: string; email: string }): Promise<{ status: "pending" | "confirmed" | "unsubscribed" } | null> {
@@ -62,12 +63,7 @@ export function meRouter(deps: Deps): Router {
     const me = req.user!;
     if (me.role === "admin") throw forbidden("Administrators cannot delete their own account; ask another administrator to demote you first.");
 
-    const subs = await deps.db.select().from(subscriber).where(or(eq(subscriber.userId, me.id), eq(subscriber.email, me.email.toLowerCase())));
-    for (const s of subs) {
-      if (s.listmonkSubscriberId != null) {
-        await deps.newsletter.removeSubscriber(String(s.listmonkSubscriberId)).catch((err) => deps.logger.warn({ err: String(err) }, "newsletter removal failed during account deletion"));
-      }
-    }
+    await createSubscribersService(deps).deleteForUser(me);
 
     await deps.db.transaction(async (tx) => {
       await tx.update(comment).set({ body: "[deleted]", status: "deleted", authorId: null, editedAt: null }).where(eq(comment.authorId, me.id));

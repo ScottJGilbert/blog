@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMBEDDING_DIMENSIONS, type EmbeddingProvider, truncateForEmbedding } from "./provider";
+import { EMBEDDING_DIMENSIONS, type EmbedOptions, type EmbeddingProvider, truncateForEmbedding } from "./provider";
 
 const ResponseSchema = z.object({
   data: z.array(z.object({ index: z.number().int().optional(), embedding: z.array(z.number()) })),
@@ -31,18 +31,18 @@ export class OpenAICompatibleProvider implements EmbeddingProvider {
     this.fetchImpl = o.fetch ?? fetch;
   }
 
-  async embed(texts: string[]): Promise<number[][]> {
+  async embed(texts: string[], opts: EmbedOptions = {}): Promise<number[][]> {
     const out: number[][] = [];
     const size = this.o.batchSize ?? 64;
     for (let i = 0; i < texts.length; i += size) {
       const batch = texts.slice(i, i + size).map((t) => truncateForEmbedding(t) || " ");
-      out.push(...(await this.request(batch)));
+      out.push(...(await this.request(batch, opts)));
     }
     return out;
   }
 
-  private async request(input: string[]): Promise<number[][]> {
-    const retries = this.o.retries ?? 2;
+  private async request(input: string[], opts: EmbedOptions): Promise<number[][]> {
+    const retries = opts.retries ?? this.o.retries ?? 2;
     let lastErr: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (attempt > 0) await new Promise((r) => setTimeout(r, 300 * 2 ** (attempt - 1)));
@@ -56,7 +56,7 @@ export class OpenAICompatibleProvider implements EmbeddingProvider {
             input,
             ...(/^text-embedding-3/.test(this.model) ? { dimensions: EMBEDDING_DIMENSIONS } : {}),
           }),
-          signal: AbortSignal.timeout(this.o.timeoutMs ?? 30_000),
+          signal: AbortSignal.timeout(opts.timeoutMs ?? this.o.timeoutMs ?? 30_000),
         });
         if (res.status === 429 || res.status >= 500) {
           lastErr = new Error(`Embedding API responded ${res.status}`);

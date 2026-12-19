@@ -50,7 +50,19 @@ export function createSubscribersService(deps: Deps) {
     }
   }
 
-  const byUser = (u: { id: string; email: string }) => or(eq(subscriber.userId, u.id), eq(subscriber.email, u.email.toLowerCase()));
+  /** Hard delete (right to erasure) where the provider can, else blocklist; by provider id, or by email when none was stored. */
+  async function eraseFromProvider(row: Pick<SubscriberRow, "email" | "listmonkSubscriberId">): Promise<void> {
+    const ref = row.listmonkSubscriberId != null ? String(row.listmonkSubscriberId) : row.email;
+    const p = deps.newsletter;
+    try {
+      if (p.deleteSubscriber) await p.deleteSubscriber(ref);
+      else await p.removeSubscriber(ref);
+    } catch (err) {
+      deps.logger.warn({ err: err instanceof Error ? err.message : String(err) }, "newsletter provider: deleteSubscriber failed (continuing)");
+    }
+  }
+
+  const byUser =(u: { id: string; email: string }) => or(eq(subscriber.userId, u.id), eq(subscriber.email, u.email.toLowerCase()));
 
   return {
     /**
@@ -179,7 +191,7 @@ export function createSubscribersService(deps: Deps) {
     /** Remove the record entirely (and from the provider). */
     async deleteForUser(u: { id: string; email: string }): Promise<void> {
       const rows = await db.select().from(subscriber).where(byUser(u));
-      for (const row of rows) await removeFromProvider(row);
+      for (const row of rows) await eraseFromProvider(row);
       if (rows.length) await db.delete(subscriber).where(inArray(subscriber.id, rows.map((r) => r.id)));
     },
 

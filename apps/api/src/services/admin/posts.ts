@@ -312,7 +312,8 @@ export function createAdminPostsService(deps: Deps) {
       }
 
       // excerpt: explicit value wins; blank → auto; untouched auto-excerpts follow content changes
-      if (input.excerpt !== undefined) {
+      // (an excerpt sent back unchanged counts as untouched: the editor resends the one it loaded)
+      if (input.excerpt !== undefined && input.excerpt.trim() !== existing.excerpt) {
         patch.excerpt = input.excerpt.trim() ? input.excerpt.trim() : toExcerpt(content, EXCERPT_LENGTH);
         changed.push("excerpt");
       } else if (input.content !== undefined) {
