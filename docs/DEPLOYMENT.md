@@ -26,7 +26,7 @@ Either install the **Supabase integration from the Vercel Marketplace** (it inje
 | What | Variable (first one set wins) | Which Supabase string |
 | --- | --- | --- |
 | Runtime queries (API) | `DATABASE_URL`, else `POSTGRES_URL` | **Transaction pooler**, port **6543** (`postgres://postgres.<ref>:…@aws-0-<region>.pooler.supabase.com:6543/postgres`). The user is `postgres.<ref>` on every pooler host. |
-| Migrations / seed | `DATABASE_URL_UNPOOLED`, else `POSTGRES_URL_NON_POOLING` | **Session pooler** (port 5432, IPv4) or the **direct** string (`db.<ref>.supabase.co:5432`, IPv6-only on free plans). Optional: without it migrations run through the transaction pooler. |
+| Migrations | `DATABASE_URL_UNPOOLED`, else `POSTGRES_URL_NON_POOLING` | **Session pooler** (port 5432, IPv4) or the **direct** string (`db.<ref>.supabase.co:5432`, IPv6-only on free plans). Optional: without it migrations run through the transaction pooler. `pnpm db:seed` uses the runtime URL. |
 
 The `SUPABASE_*` / `POSTGRES_PRISMA_URL` variables are unused. `SUPABASE_SERVICE_ROLE_KEY` bypasses row level security and `SUPABASE_JWT_SECRET` can mint any token:
 do not expose them to the three services (remove or unscope them in the Vercel project) and rotate them if they ever leaked.
@@ -61,13 +61,37 @@ do not expose them to the three services (remove or unscope them in the Vercel p
   table is still reachable by anon/authenticated; also `GET /api/admin/system` → `dataApiExposure: locked | open | n/a`). The runtime role must own the tables (or have `BYPASSRLS`), which holds when migrations and the app use the same `postgres.<ref>` login.
   Belt and braces in the dashboard: *Project Settings → Data API* → turn the Data API off (or remove `public` from *Exposed schemas*). If you ever add a table through the Supabase dashboard, run `pnpm db:migrate` again.
 
-## 2. Environment variables (Vercel project → all three services share them)
-Required: `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥32 random chars), `BETTER_AUTH_URL` and `SITE_URL` (`https://your-domain`), `ADMIN_EMAILS`,
-`API_INTERNAL_URL` (the API origin as seen from the web/admin server runtimes — normally `https://your-domain`), `REVALIDATE_SECRET`, `WEB_REVALIDATE_URL` (`https://your-domain/internal/revalidate`), `CRON_SECRET`.
-Mail: `MAILER_DRIVER=resend|smtp`, `RESEND_API_KEY` or `SMTP_URL`, `MAIL_FROM`.
-Media: `STORAGE_DRIVER=vercel-blob`, `BLOB_READ_WRITE_TOKEN`, and `NEXT_PUBLIC_MEDIA_HOST` (the blob store host) for web `next/image`.
-Optional: social sign-in credentials (see "Social sign-in" below),
-`EMBEDDING_API_URL/KEY/MODEL` (semantic search/related posts), `LISTMONK_*` (see `docs/NEWSLETTERS.md`).
+## 2. Environment variables
+
+Configure variables in Vercel for the environments and services that consume them; do not assume every variable needs to be
+copied to all three services. The checked-in examples document local defaults: [root](../.env.example), [web](../apps/web/.env.example),
+[admin](../apps/admin/.env.example), and [API](../apps/api/.env.example). The complete variable inventory and defaults are in
+[SPEC §3](SPEC.md#3-environment-variables).
+
+For a working production deployment:
+
+| Consumer | Set/configure | Notes |
+| --- | --- | --- |
+| API | A production Postgres URL (`DATABASE_URL`, `POSTGRES_URL`, or the integration's `*_POSTGRES_URL`); `BETTER_AUTH_SECRET`; `ADMIN_EMAILS`; `CRON_SECRET`; `REVALIDATE_SECRET` | `BETTER_AUTH_SECRET` must be a non-placeholder random value with at least 32 characters. `DATABASE_URL` takes precedence; use the Supabase transaction pooler (6543) for runtime queries. `ADMIN_EMAILS` is a comma-separated allowlist; verify the account's email before it receives the admin role. |
+| Web + admin | API service binding, which supplies `API_INTERNAL_URL` | Do not hard-code the public site URL for service-to-service API calls when using Vercel Services. The examples default to localhost for local development. |
+| Web + API | `SITE_URL`, `BETTER_AUTH_URL` when using a custom production domain | These may be omitted on Vercel when using the deployment URL; set both to the same canonical HTTPS origin for a custom domain. |
+| Web | `REVALIDATE_SECRET` | Must match the API value. The web endpoint is disabled (404) when unset. |
+| API | `WEB_REVALIDATE_URL` or a reachable web deployment URL, plus `VERCEL_AUTOMATION_BYPASS_SECRET` when that URL is protected | The API can derive the web URL from the deployment in the common same-domain setup. Since service bindings cannot be circular, don't configure an API-to-web binding; protected previews need the bypass secret. Cache revalidation is otherwise disabled. |
+| API | `MAILER_DRIVER=resend` + `RESEND_API_KEY`, or `MAILER_DRIVER=smtp` + `SMTP_URL`; optionally `MAIL_FROM` | Without a delivery provider, the default `console` driver does not send verification or password-reset email. |
+| API | `STORAGE_DRIVER=vercel-blob` + `BLOB_READ_WRITE_TOKEN` | Required for persistent uploads on Vercel. Without Blob, reads work but uploads return `503`. |
+| Web + admin | `NEXT_PUBLIC_AUTH_<PROVIDER>=1` when enabling a configured OAuth provider | Each also needs the matching provider client ID and secret on the API. These flags are inlined at build time; redeploy after changing them. |
+
+`NEXT_PUBLIC_MEDIA_HOST` is only needed for additional image hostnames, such as a custom CDN; Vercel Blob and same-origin API media
+are already allowed. Embeddings (`EMBEDDING_API_KEY`), newsletters (`LISTMONK_*`), database CA verification
+(`DATABASE_SSL_CA`), and build-time migration/seed options are feature-specific; configure only when using them. `CRON_SECRET`
+protects the cron routes, while `REVALIDATE_SECRET` enables cache invalidation; both are required for those production features,
+but do not prevent the rest of the app from starting.
+
+The Supabase integration can inject a pooled and an unpooled URL. Runtime queries use `DATABASE_URL`, then `POSTGRES_URL`, then
+`*_POSTGRES_URL`; migrations prefer `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, then `*_POSTGRES_URL_NON_POOLING`.
+The optional direct/session URL is for migrations and seed only. Do not expose unused Supabase service-role/JWT secrets to the
+services: the app connects directly to Postgres and does not use Supabase Auth, Storage, or the Data API.
+
 ### Social sign-in
 Each provider needs its `<NAME>_CLIENT_ID` + `<NAME>_CLIENT_SECRET` (API) and `NEXT_PUBLIC_AUTH_<NAME>=1` (shows the button on the site and the admin login; read at **build** time, so redeploy after changing it).
 `<NAME>` is `GOOGLE`, `GITHUB`, `LINKEDIN` or `DISCORD`. Register these callback URLs (the origin must equal `BETTER_AUTH_URL`), with `<name>` in lower case:

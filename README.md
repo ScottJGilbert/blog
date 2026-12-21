@@ -23,6 +23,7 @@ Add `--profile newsletters` for listmonk. Details, ports and troubleshooting: [`
 ## Quick start (without Docker)
 ```bash
 cp .env.example .env            # edit secrets; needs a local Postgres with pgvector
+# Optional web/admin overrides: copy each app's .env.example to its .env.local
 pnpm install
 pnpm db:migrate && pnpm db:seed # seed creates demo posts and (non-prod) admin@example.com / admin-password-123
 pnpm dev                        # open http://localhost:3000 (web proxies /api and /admin like production)

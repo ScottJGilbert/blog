@@ -56,15 +56,57 @@ docs/         vercel.json     docker-compose.yml     .env.example (per app too)
 
 ## 3. Environment variables
 
-`DATABASE_URL` (default `postgres://blog:blog@localhost:5432/blog`), `TEST_DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
-(public origin, default `http://localhost:3000`), `SITE_URL` (default `http://localhost:3000`), `API_PORT=4000`,
-`API_BASE_PATH=/api`, `API_INTERNAL_URL` (server-side URL web/admin use to reach the API; default `http://localhost:4000`),
-`ADMIN_EMAILS` (comma list; accounts with these emails become `admin` on signup), `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`, `LINKEDIN_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET`,
-`MAILER_DRIVER=console|smtp|resend`, `SMTP_URL`, `RESEND_API_KEY`, `MAIL_FROM`,
-`STORAGE_DRIVER=local|vercel-blob|supabase`, `VECTOR_DRIVER=pgvector|supabase`, `BLOB_READ_WRITE_TOKEN`, `EMBEDDING_API_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` (default `text-embedding-3-small`),
-`LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_WEBHOOK_SECRET`,
-`WEB_REVALIDATE_URL` (e.g. `http://localhost:3000/internal/revalidate`), `REVALIDATE_SECRET`, `CRON_SECRET`.
-Every app ships an `.env.example`; nothing secret is committed. Missing optional integrations must degrade gracefully (feature disabled, clear log line), never crash.
+The checked-in examples are the starting point for local development: [root](../.env.example), [web](../apps/web/.env.example),
+[admin](../apps/admin/.env.example), and [API](../apps/api/.env.example). Docker Compose reads the root `.env`; when running
+apps directly, copy the relevant app example to `.env.local` (Next.js) or `.env` (API). Empty optional values are treated as
+unset. Do not copy local defaults to production.
+
+### API and database
+
+| Variables | Purpose and current behavior |
+| --- | --- |
+| `DATABASE_URL` | Runtime Postgres URL. Defaults locally to `postgres://blog:blog@localhost:5432/blog`; on Vercel also accepts `POSTGRES_URL` or a store-prefixed `*_POSTGRES_URL`. Use the Supabase transaction pooler (port 6543) at runtime. |
+| `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, `*_POSTGRES_URL_NON_POOLING` | Optional migration connection; prefers a session pooler or direct connection. If unset, migrations fall back to the runtime URL. |
+| `TEST_DATABASE_URL` | Test database, default `postgres://blog:blog@localhost:5432/blog_test`. `TEST_DB_SHARED=1` makes API tests use it directly instead of creating isolated per-file databases. |
+| `DATABASE_SSL_CA`, `DATABASE_SSL`, `DATABASE_POOL_MAX` | Optional TLS CA (PEM or base64), TLS mode (`verify-ca` or explicit `no-verify`), and pool size. See [deployment](DEPLOYMENT.md#1-database-supabase-postgres). |
+| `BETTER_AUTH_SECRET` | Required in production; generate at least 32 random characters with `openssl rand -base64 32`. Development has a built-in non-production secret. |
+| `BETTER_AUTH_URL`, `SITE_URL` | Public site origins used for auth links, canonical URLs, and trusted browser origins. Default to `http://localhost:3000`; on Vercel, unset values derive from the deployment. Set both to the real origin for a custom production domain. |
+| `SITE_NAME`, `ADMIN_EMAILS`, `REQUIRE_EMAIL_VERIFICATION`, `TRUSTED_ORIGINS`, `TRUST_PROXY` | Site identity; comma-separated admin email allowlist (an account becomes admin after its email is verified); email-verification policy (default `true`); extra trusted browser origins; trusted proxy hop count (Vercel: `1`, directly exposed server: `0`). |
+| `API_PORT`, `API_BASE_PATH`, `API_INTERNAL_URL` | API listen port (`4000`), route prefix (`/api`), and server-side API origin (`http://localhost:4000`). In Vercel Services the web/admin service bindings provide their API origin. |
+| `GOOGLE_CLIENT_ID/SECRET`, `GITHUB_CLIENT_ID/SECRET`, `LINKEDIN_CLIENT_ID/SECRET`, `DISCORD_CLIENT_ID/SECRET` | Optional OAuth credentials. A provider is enabled only when both credentials are set; its web/admin `NEXT_PUBLIC_AUTH_*` flag controls whether the button is shown. |
+
+### Optional API integrations
+
+| Variables | Purpose and current behavior |
+| --- | --- |
+| `MAILER_DRIVER`, `SMTP_URL`, `RESEND_API_KEY`, `MAIL_FROM` | Email driver (`console` by default, or `smtp` / `resend`), connection/API key, and sender. Configure a real sender in production to deliver verification and password-reset mail. |
+| `STORAGE_DRIVER`, `UPLOAD_DIR`, `BLOB_READ_WRITE_TOKEN` | Media storage (`local` by default; `vercel-blob` needs the Blob token). Vercel's filesystem is read-only, so without Blob uploads return `503`. The `supabase` storage option is a placeholder, not a working backend. |
+| `VECTOR_DRIVER` | Vector backend (`pgvector` by default); `supabase` is currently a placeholder. |
+| `EMBEDDING_API_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` | OpenAI-compatible embedding endpoint (default URL and `text-embedding-3-small` model). Embeddings and semantic search are disabled when the key is empty. |
+| `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_WEBHOOK_SECRET`, `LISTMONK_AUTH_SCHEME`, `LISTMONK_TEMPLATE_ID`, `LISTMONK_FROM_EMAIL` | Optional newsletter provider and campaign settings. With no URL, the API uses a no-op provider. See [newsletter setup](NEWSLETTERS.md). |
+| `WEB_REVALIDATE_URL`, `WEB_INTERNAL_URL`, `REVALIDATE_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET` | Cache revalidation target and shared secret. The target is explicit, then `WEB_INTERNAL_URL`, then this deployment's public URL; protected Vercel previews need the bypass secret. Avoid a circular API-to-web service binding. |
+| `CRON_SECRET` | Bearer secret for scheduled publishing and newsletter cron endpoints. |
+| `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORE`, `REINDEX_BUDGET_MS` | Rate-limit enable switch (enabled outside tests by default), abuse-sensitive limiter store (`memory` locally, `postgres` on Vercel), and per-request embedding reindex time budget (240000 ms on Vercel; unlimited elsewhere). |
+| `MIGRATE_ON_BUILD`, `SEED_ON_BUILD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_READER_EMAIL`, `SEED_READER_PASSWORD`, `SEED_RESET_PASSWORDS` | Optional deployment build migration/preview-seed controls. See [build-time migrations](DEPLOYMENT.md#1-database-supabase-postgres). |
+
+### Web and admin
+
+| Variables | Purpose and current behavior |
+| --- | --- |
+| `API_INTERNAL_URL` | API origin used by web/admin server code and build-time rewrites; defaults to `http://localhost:4000`. Vercel Services supplies it through bindings. |
+| `SITE_URL` | Web public origin; defaults to localhost in development and derives from Vercel deployment metadata in production builds. |
+| `REVALIDATE_SECRET` | Web's secret for `POST /internal/revalidate`; must match the API value. The endpoint returns `404` when unset. |
+| `DEV_PROXY`, `ADMIN_DEV_URL`, `ADMIN_API_PROXY` | Development/local production-build routing controls. Defaults proxy `/api` and `/admin` through web in development; admin API proxy is disabled on Vercel unless forced with `1`. |
+| `NEXT_PUBLIC_SITE_URL` | Optional admin link back to the public site; leave empty when both apps share one origin. |
+| `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_GITHUB`, `NEXT_PUBLIC_AUTH_LINKEDIN`, `NEXT_PUBLIC_AUTH_DISCORD` | Optional public build-time flags (`1`) to show configured OAuth buttons. Redeploy after changing them. |
+| `NEXT_PUBLIC_MEDIA_HOST` | Optional comma-separated extra image hostnames. Same-origin API media, `picsum.photos`, and Vercel Blob hosts are already allowed. |
+| `IMAGE_OPTIMIZATION`, `NEXT_OUTPUT` | Optional web build settings: `IMAGE_OPTIMIZATION=1` opts into Vercel image optimization; `NEXT_OUTPUT=standalone` enables standalone output for non-Vercel container builds. |
+
+Vercel also provides system values such as `VERCEL`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL`,
+`VERCEL_PROJECT_PRODUCTION_URL`, and `VERCEL_GIT_COMMIT_SHA`; do not set these manually. `NODE_ENV`, `LOG_LEVEL`,
+`APP_VERSION`, `WATCHPACK_POLLING`, `CHOKIDAR_USEPOLLING`, `PORT`, `PUBLIC_URL`, and `SEED_DB` are runtime/build or
+Docker Compose controls rather than application secrets. Optional integrations should remain disabled when unconfigured;
+production boot validation reports missing critical configuration by variable name, never by secret value.
 
 ### Dev topology (mirrors prod single-origin)
 * `apps/web` next.config `rewrites()` (dev only, when `process.env.NODE_ENV !== "production"` or `DEV_PROXY=1`): `/api/:path*` → `API_INTERNAL_URL/api/:path*`, `/admin/:path*` → `http://localhost:3001/admin/:path*`.
