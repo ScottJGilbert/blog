@@ -144,8 +144,19 @@ describe("real editor compatibility", () => {
     expect(ours.has("ViewerTheme__hr")).toBe(true);
     expect(pkg.has("ViewerTheme__layoutContainer")).toBe(false);
     expect(ours.has("ViewerTheme__layoutContainer")).toBe(true);
-    // ...and the package emits an empty <div> for Figma and no iframe it would let through its own viewer for YouTube
-    expect(built.html).toContain("<div></div>");
+    // Embeds are no longer a gap: since 1.2.0 the package exports a Figma iframe too (1.1.0 exported an empty <div>).
+    // Its nested file URL is not percent-encoded and it has no sandbox/lazy loading; ours is encoded, sandboxed and lazy.
+    const figmaIframe = (html: string) => [...html.matchAll(/<iframe\b[^>]*>/g)].map((m) => m[0]).filter((f) => f.includes("https://www.figma.com/embed?"));
+    const [pkgFigma, ...morePkg] = figmaIframe(built.html);
+    const [ourFigma, ...moreOurs] = figmaIframe(renderHtml(built.json, { target: "web" }));
+    expect([morePkg, moreOurs]).toEqual([[], []]);
+    expect(built.html).not.toContain("<div></div>");
+    expect(pkgFigma).toContain('data-lexical-figma="AbCdEfGhIjKlMnOpQrStUv"');
+    expect(pkgFigma).toContain("url=https://www.figma.com/file/AbCdEfGhIjKlMnOpQrStUv");
+    expect(pkgFigma).not.toMatch(/sandbox=|loading=/);
+    expect(ourFigma).toContain(`url=${encodeURIComponent("https://www.figma.com/file/AbCdEfGhIjKlMnOpQrStUv")}`);
+    expect(ourFigma).toMatch(/loading="lazy"/);
+    expect(ourFigma).toMatch(/sandbox="/);
     expect(built.html).toContain("youtube-nocookie.com");
   });
 
