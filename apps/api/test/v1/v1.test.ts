@@ -304,6 +304,15 @@ describe("OpenAPI document", () => {
     expect(buildOpenApiDocument(t.config)).toEqual(doc);
   });
 
+  /** A value the documented parameter allows. Arrays use every item, so the documented list format is really exercised. */
+  function sampleQueryValue(prm: any): string {
+    const sample = (schema: any): string[] => (schema.enum ? schema.enum.map(String) : schema.type === "integer" ? ["1"] : ["doc"]);
+    if (prm.schema.type !== "array") return sample(prm.schema)[0]!;
+    // the only array serialisation we document: one comma-separated value (OpenAPI `style: form`, `explode: false`)
+    expect(prm, `${prm.name} serialisation`).toMatchObject({ style: "form", explode: false });
+    return sample(prm.schema.items).join(",");
+  }
+
   it("documents the query parameters the API actually accepts and every path really exists", async () => {
     const author = await createUser(t, {});
     const p = await publish({ slug: "doc-post", title: "Doc post", contentText: "Doc post body text", excerpt: "doc post" });
@@ -321,7 +330,7 @@ describe("OpenAPI document", () => {
       const all: Record<string, string> = { ...query };
       for (const prm of op.parameters ?? []) {
         if (prm.in !== "query" || all[prm.name]) continue;
-        all[prm.name] = prm.schema.enum ? String(prm.schema.enum[0]) : prm.schema.type === "integer" ? "1" : "doc";
+        all[prm.name] = sampleQueryValue(prm);
       }
       const url = path.replace("{slug}", "doc-post");
       const secured = op.security?.every((s: object) => Object.keys(s).length > 0);

@@ -5,7 +5,7 @@
 | Status | Normative. Implemented by `@blog/content` (this package). |
 | Format version | `1` (this document). There is no version field inside the stored JSON; see [Versioning](#9-versioning-and-forward-compatibility). |
 | Storage encoding | UTF-8 JSON (`application/json`), Postgres `jsonb` in `post.content` / `newsletter.content`. |
-| Producer | `@scottjgilbert/lexical-blog-editor` 1.1.x on Lexical 0.40 (`JSON.stringify(editorState.toJSON())`). |
+| Producer | `@scottjgilbert/lexical-blog-editor` 1.1.x–1.2.x on Lexical 0.40 (`JSON.stringify(editorState.toJSON())`). |
 | Reference implementation | `packages/content/src` (TypeScript), tests in `packages/content/test`. |
 
 The key words MUST, MUST NOT, SHOULD, SHOULD NOT and MAY are used as in RFC 2119.
@@ -746,7 +746,7 @@ The repository's `test/__snapshots__` directory is the authoritative corpus.
 
 ---
 
-## 12. Editor package gap analysis (`@scottjgilbert/lexical-blog-editor` 1.1.0)
+## 12. Editor package gap analysis (`@scottjgilbert/lexical-blog-editor` 1.2.0)
 
 Verified by reading `build/` and by round-tripping documents through a headless editor (`packages/content/test/compat-editor.test.ts`, skipped when the package is absent).
 
@@ -773,8 +773,8 @@ Serialization: `JSON.stringify(editorState.toJSON())`. The `Editor` component ca
 | Editor behaviour | Impact | BCF handling / required action |
 | --- | --- | --- |
 | **Image upload stores a `data:` URI** in `image.src` (`FileReader.readAsDataURL`); only "insert by URL" yields http(s). | Posts balloon past the 1 MB API limit and leak into jsonb/FTS. | The **API MUST upload data URIs to the storage service and rewrite `src` before saving** (validate with `extractImages`). Renderer accepts raster data URIs on web, drops them for e-mail/RSS. |
-| Package `Viewer` **removes YouTube embeds**: it exports `youtube-nocookie.com/embed/…` but its allowlist only has `https://www.youtube.com/embed`. | Videos vanish in the package's viewer. | BCF allowlists both hosts. |
-| Package export of **Figma is an empty `<div>`** (`ServerFigmaNode` has no `exportDOM`). | Figma embeds disappear. | BCF renders the iframe. |
+| Package `Viewer` **before 1.2.0 removes YouTube embeds**: it exports `youtube-nocookie.com/embed/…` but its allowlist only has `https://www.youtube.com/embed`. Fixed in 1.2.0. | Videos vanish in the older package viewer. | BCF allowlists both hosts. |
+| Package export of **Figma is a bare iframe** (since 1.2.0): the nested file URL is not percent-encoded and there is no `sandbox` or `loading="lazy"`. Before 1.2.0 it was an empty `<div>` (`ServerFigmaNode` had no `exportDOM`). | Unsandboxed, eager third-party frame; with 1.1.x, Figma embeds disappear. | BCF builds its own encoded, sandboxed, lazy iframe from `documentID` (§4.29). The stored JSON is the same in both versions. |
 | Package export of **layout containers has no class** (its `exportDOM` overrides `createDOM`) and `<hr>` has none. | No grid/line in the package viewer. | BCF emits `ViewerTheme__layoutContainer` and `ViewerTheme__hr`. |
 | Tweets are rendered by `react-tweet` on the client. | Needs client JS. | BCF uses a lazy iframe or a link. |
 | Package viewer needs **jsdom** (assigns `global.window`) and DOMPurify. | Heavy, server globals polluted. | BCF is a pure string renderer. |
