@@ -1,12 +1,10 @@
-import { eq, inArray, postEmbedding, sql, vectorSql, type Database, type SQL } from "@blog/db";
+import { eq, inArray, postEmbedding, sql, type Database, type SQL } from "@blog/db";
 import type { VectorFilter, VectorHit, VectorStore } from "./types";
 
 const vectorLiteral = (v: number[]): string => `[${v.join(",")}]`;
 
-/** pgvector in the app's own Postgres (`post_embedding`): plain Postgres, docker compose and Supabase alike. */
+/** pgvector in the app's own Postgres (`post_embedding`). */
 export class PgVectorStore implements VectorStore {
-  readonly driver = "pgvector";
-
   constructor(private readonly db: Database) {}
 
   private async rows<T>(query: SQL): Promise<T[]> {
@@ -48,8 +46,7 @@ export class PgVectorStore implements VectorStore {
 
   async similarTo(postId: string, opts: { limit: number; filter: VectorFilter }): Promise<VectorHit[]> {
     if (!(await this.has(postId))) return [];
-    const v = await vectorSql(this.db);
-    const dist = v.cosineDistance(sql`e.embedding`, sql`(select embedding from post_embedding where post_id = ${postId}::uuid)`);
+    const dist = sql`(e.embedding <=> (select embedding from post_embedding where post_id = ${postId}::uuid))`;
     const rows = await this.rows<{ id: string; similarity: number }>(sql`
       select p.id, 1 - ${dist} as similarity from post_embedding e
       join post p on p.id = e.post_id
@@ -60,8 +57,7 @@ export class PgVectorStore implements VectorStore {
   }
 
   async search(vector: number[], opts: { limit: number; minSimilarity: number; filter: VectorFilter }): Promise<VectorHit[]> {
-    const v = await vectorSql(this.db);
-    const dist = v.cosineDistance(sql`e.embedding`, sql`${vectorLiteral(vector)}::${v.type}`);
+    const dist = sql`(e.embedding <=> ${vectorLiteral(vector)}::vector)`;
     const rows = await this.rows<{ id: string; similarity: number }>(sql`
       select p.id, 1 - ${dist} as similarity from post_embedding e
       join post p on p.id = e.post_id

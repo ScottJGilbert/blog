@@ -2,7 +2,7 @@ import { verifyPassword } from "better-auth/crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { account, post, user } from "../src/schema/index";
-import { DEMO_ADMIN, DEMO_READER, seed, seedAccountsFromEnv, seedDeployment } from "../src/seed";
+import { DEMO_ADMIN, DEMO_READER, planCliSeed, seed, seedAccountsFromEnv, seedDeployment } from "../src/seed";
 import { SEED_POSTS } from "../src/seed-content";
 import { createTestDb, type TestDb } from "../src/testing";
 
@@ -39,6 +39,22 @@ describe("seedAccountsFromEnv", () => {
     for (const pw of [DEMO_ADMIN.password, DEMO_READER.password]) {
       expect(seedAccountsFromEnv({ SEED_ADMIN_EMAIL: "a@b.org", SEED_ADMIN_PASSWORD: pw }).problems.join()).toMatch(/known default/);
     }
+  });
+});
+
+describe("planCliSeed (pnpm db:seed)", () => {
+  const REMOTE = "postgres://u:p@ep-x-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require";
+  const LOCAL = "postgres://blog:blog@localhost:5432/blog";
+
+  it("refuses a remote database whatever the environment claims to be, unless SEED_ALLOW_REMOTE=1", () => {
+    for (const env of [{}, { NODE_ENV: "development" }, { VERCEL_ENV: "development" }, { VERCEL_ENV: "production" }, { SEED_ALLOW_REMOTE: "0" }]) expect(planCliSeed(REMOTE, env)).toBe("refused");
+    expect(planCliSeed(REMOTE, { SEED_ALLOW_REMOTE: "1" })).toBe("deployment"); // real accounts only, never the demo users
+  });
+
+  it("keeps seeding local and docker compose databases", () => {
+    expect(planCliSeed(LOCAL, {})).toBe("local");
+    expect(planCliSeed("postgres://blog:blog@db:5432/blog", {})).toBe("local");
+    expect(planCliSeed(LOCAL, { VERCEL_ENV: "preview" })).toBe("deployment");
   });
 });
 

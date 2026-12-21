@@ -6,6 +6,7 @@
  *  - real accounts (any environment, the only kind created on Vercel): admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, optional
  *    verified reader from `SEED_READER_EMAIL` / `SEED_READER_PASSWORD`. Passwords need >= 16 characters and must not be a known default;
  *    an existing account keeps its password unless `SEED_RESET_PASSWORDS=1`.
+ * `pnpm db:seed` refuses a remote database unless `SEED_ALLOW_REMOTE=1`, and even then never creates the public demo users there.
  * Safe to run repeatedly: everything is keyed by slug / email and existing rows are updated in place.
  */
 import { randomBytes, randomUUID } from "node:crypto";
@@ -13,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { readingMinutes, toExcerpt, toPlainText, validateContent, type Content } from "@blog/content";
 import { and, eq, inArray } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
-import { closeDb, getDb, redactUrl, resolveDatabaseUrl, DEFAULT_DATABASE_URL, type Database } from "./client";
+import { closeDb, describeUrl, getDb, isLocalDatabaseUrl, redactUrl, resolveDatabaseUrl, DEFAULT_DATABASE_URL, type Database } from "./client";
 import { account, comment, post, postTag, subscriber, tag, user } from "./schema/index";
 import { SEED_POSTS, SEED_TAGS } from "./seed-content";
 
@@ -231,7 +232,7 @@ export async function seed(db: Database, options: SeedOptions = {}): Promise<See
 }
 
 /**
- * The seed run by `SEED_ON_BUILD=1` on Vercel (and by `pnpm db:seed` when `VERCEL_ENV` is set): demo tags and posts, plus the real
+ * The seed run by `SEED_ON_BUILD=1` on Vercel (and by `pnpm db:seed` for a remote database): demo tags and posts, plus the real
  * accounts from `SEED_*`. Never the public demo accounts. Problems are logged loudly and never include a password.
  */
 export async function seedDeployment(db: Database, env: Record<string, string | undefined> = process.env, log: (msg: string) => void = console.log): Promise<SeedResult> {
@@ -240,14 +241,29 @@ export async function seedDeployment(db: Database, env: Record<string, string | 
   return seed(db, { demoData: false, accounts, resetPasswords: truthy(env.SEED_RESET_PASSWORDS), keepExistingPosts: true, env, log });
 }
 
+/**
+ * What `pnpm db:seed` may do to `url`. The demo admin's password is public, so only a local database gets the demo users; a remote
+ * one (a stray production DATABASE_URL in `.env`, say) is refused unless SEED_ALLOW_REMOTE=1, which runs `seedDeployment` instead.
+ */
+export function planCliSeed(url: string, env: Record<string, string | undefined> = process.env): "local" | "deployment" | "refused" {
+  if (isLocalDatabaseUrl(url)) return env.VERCEL_ENV ? "deployment" : "local";
+  return truthy(env.SEED_ALLOW_REMOTE) ? "deployment" : "refused";
+}
+
+async function seedFromCli(url: string): Promise<SeedResult> {
+  const log = (m: string) => console.log(`[seed] ${m}`);
+  const plan = planCliSeed(url);
+  if (plan === "refused") throw new Error(`refusing to seed ${describeUrl(url)}: it is not a local database. Set SEED_ALLOW_REMOTE=1 to add demo posts and the SEED_* accounts there anyway.`);
+  if (plan === "deployment") return seedDeployment(getDb(), process.env, log);
+  const { accounts } = seedAccountsFromEnv();
+  return seed(getDb(), { accounts, resetPasswords: truthy(process.env.SEED_RESET_PASSWORDS), log });
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const url = resolveDatabaseUrl() ?? DEFAULT_DATABASE_URL;
   console.log(`[seed] ${redactUrl(url)}`);
-  const log = (m: string) => console.log(`[seed] ${m}`);
-  const { accounts } = seedAccountsFromEnv();
-  const run = process.env.VERCEL_ENV ? seedDeployment(getDb(), process.env, log) : seed(getDb(), { accounts, resetPasswords: truthy(process.env.SEED_RESET_PASSWORDS), log });
-  run
+  seedFromCli(url)
     .then((r) => console.log(`[seed] done: ${r.tags} tags, ${r.posts} posts, ${r.users} users, ${r.comments} new comments`))
     .catch((err) => {
       console.error("[seed] failed:", err instanceof Error ? err.message : err);

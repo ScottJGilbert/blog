@@ -430,6 +430,7 @@ describe("request ids and error mapping", () => {
 
   it("database connectivity errors become 503 + Retry-After, client-data errors stay 4xx", async () => {
     expect(isDbUnavailable(Object.assign(new Error("x"), { code: "ECONNREFUSED" }))).toBe(true);
+    for (const code of ["ENETUNREACH", "EADDRNOTAVAIL"]) expect(isDbUnavailable(Object.assign(new Error("connect"), { code }))).toBe(true);
     expect(isDbUnavailable(new Error("timeout exceeded when trying to connect"))).toBe(true);
     expect(isDbUnavailable({ message: "Failed query", cause: { code: "57P01" } })).toBe(true);
     expect(isDbUnavailable({ message: "Failed query", cause: { code: "53300" } })).toBe(true);

@@ -1,4 +1,3 @@
-import { SUPABASE_ROOT_CA_2021 } from "./supabase-ca";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import type { ConnectionOptions } from "node:tls";
@@ -43,64 +42,39 @@ function parse(url: string): URL | null {
   }
 }
 
-/** Supabase-managed hosts: `*.pooler.supabase.com` (Supavisor) and `db.<ref>.supabase.co` (direct). */
-export function isSupabaseHost(hostname: string): boolean {
-  return /(^|\.)supabase\.(com|co)$/i.test(hostname);
-}
-
-/** `db.<ref>.supabase.co`: IPv6-only on the free plan, so unreachable from Vercel (IPv4-only egress) and many CI networks. */
-export function isDirectSupabaseHost(hostname: string): boolean {
-  return /^db\.[a-z0-9]+\.supabase\.co$/i.test(hostname);
-}
-
-/** The Vercel integration can prefix every variable (e.g. `SUPABASE_STORAGE_POSTGRES_URL`): take the first matching key. */
-function prefixed(env: Env, re: RegExp): string | undefined {
-  const key = Object.keys(env).sort().find((k) => re.test(k) && env[k]);
-  return key ? env[key] : undefined;
-}
-
-/**
- * Runtime URL: `DATABASE_URL`, else the `POSTGRES_URL` that Vercel's Supabase integration injects (Supavisor transaction pooler,
- * port 6543). `undefined` when neither is set.
- */
+/** Runtime URL: `DATABASE_URL`, else `POSTGRES_URL` (Vercel's Neon integration injects both, pooled). `undefined` when neither is set. */
 export function resolveDatabaseUrl(env: Env = process.env): string | undefined {
-  return nonEmpty(env.DATABASE_URL, env.POSTGRES_URL, prefixed(env, /^[A-Z0-9]+(_[A-Z0-9]+)*_POSTGRES_URL$/));
+  return nonEmpty(env.DATABASE_URL, env.POSTGRES_URL);
 }
 
-/** Direct / session-mode URL: `DATABASE_URL_UNPOOLED`, else the integration's `POSTGRES_URL_NON_POOLING`. */
+/** Direct (session) URL: `DATABASE_URL_UNPOOLED`, else the integration's `POSTGRES_URL_NON_POOLING`. */
 export function resolveUnpooledUrl(env: Env = process.env): string | undefined {
-  return nonEmpty(env.DATABASE_URL_UNPOOLED, env.POSTGRES_URL_NON_POOLING, prefixed(env, /^[A-Z0-9]+(_[A-Z0-9]+)*_POSTGRES_URL_NON_POOLING$/));
+  return nonEmpty(env.DATABASE_URL_UNPOOLED, env.POSTGRES_URL_NON_POOLING);
 }
 
 /**
- * True when the endpoint is a transaction-mode pooler, i.e. no session state survives between statements: Supabase Supavisor
- * / PgBouncer on port 6543, a `-pooler` host, or an explicit `pgbouncer=true`. (Supabase's session pooler on 5432 is NOT pooled
- * in this sense: session advisory locks work there.)
+ * True when the endpoint is a transaction-mode pooler, i.e. no session state survives between statements: a `-pooler` host
+ * (Neon's PgBouncer) or an explicit `pgbouncer=true`.
  */
 export function isPooledUrl(url: string): boolean {
   const u = parse(url);
-  if (!u) return false;
-  return u.hostname.includes("-pooler") || u.searchParams.get("pgbouncer") === "true" || (isSupabaseHost(u.hostname) && u.port === "6543");
-}
-
-/** Any Supabase pooler host (transaction or session mode). Startup parameters beyond user/database are not relied upon there. */
-function isSupabasePooler(url: string): boolean {
-  const u = parse(url);
-  return Boolean(u && /\.pooler\.supabase\.com$/i.test(u.hostname));
+  return Boolean(u && (u.hostname.includes("-pooler") || u.searchParams.get("pgbouncer") === "true"));
 }
 
 /**
- * Candidate URLs for migrations, best first: the direct/session URL (session advisory lock, no pooler quirks), then the
- * runtime URL (used as the fallback when the direct host is IPv6-only and unreachable). Falls back to the local default.
+ * True for a database on this machine or in the same Docker network: loopback, or a host name without a dot (a compose service
+ * such as `db`). Anything else, including a URL that cannot be parsed, counts as remote.
  */
-export function migrationDatabaseUrls(env: Env = process.env): string[] {
-  const urls = [...new Set([resolveUnpooledUrl(env), resolveDatabaseUrl(env)].filter((v): v is string => Boolean(v)))];
-  return urls.length ? urls : [DEFAULT_DATABASE_URL];
+export function isLocalDatabaseUrl(url: string): boolean {
+  const u = parse(url);
+  const host = u?.hostname.toLowerCase();
+  if (!host || u?.searchParams.has("host")) return false; // `?host=` overrides the host in `pg`
+  return host === "[::1]" || /^127(\.\d{1,3}){3}$/.test(host) || /^[a-z0-9_-]*[a-z_-][a-z0-9_-]*$/.test(host);
 }
 
-/** The URL schema migrations should use (first of `migrationDatabaseUrls`). */
+/** The URL schema migrations should use: the direct URL (session advisory lock works there), else the runtime URL, else the local default. */
 export function migrationDatabaseUrl(env: Env = process.env): string {
-  return migrationDatabaseUrls(env)[0]!;
+  return resolveUnpooledUrl(env) ?? resolveDatabaseUrl(env) ?? DEFAULT_DATABASE_URL;
 }
 
 /** `scheme://***@host/db?...`: safe to log even when the password contains a raw `@`, `/` or `#`. */
@@ -139,52 +113,30 @@ export function parseCa(value: string | undefined): string | undefined {
   return pem.replace(/\\n/g, "\n").trim();
 }
 
-let warnedUnverified = false;
-
 /**
- * TLS settings for a URL. `DATABASE_SSL=no-verify` (explicit escape hatch: encrypted, server identity not checked) and
- * `DATABASE_SSL_CA` (PEM or base64 PEM, proper verification) refine the URL's own `sslmode`.
- *
- * Supabase certificates chain to a Supabase CA that is not in Node's trust store, so strict verification fails with
- * "self-signed certificate in certificate chain". For `*.supabase.com` / `*.supabase.co` hosts WITHOUT a CA we therefore default to
- * TLS with `rejectUnauthorized: false`: traffic is encrypted but a man-in-the-middle is not detected. Supply the CA
- * (Supabase dashboard → Database → Settings → SSL Configuration → download certificate) to get full verification.
- * Other hosts are never downgraded: `sslmode=require` means strict verification against the system CAs.
- * With a CA, hostname checking stays on; `DATABASE_SSL=verify-ca` (or `sslmode=verify-ca`) checks the chain only, in case the
- * pooler presents a certificate whose name does not match the pooler host (unverified against a real project).
+ * TLS settings for a URL. `sslmode=require` means strict verification against the system CAs (Neon's certificates pass it).
+ * `DATABASE_SSL=no-verify` is the explicit escape hatch (encrypted, server identity not checked). `DATABASE_SSL_CA` (PEM or
+ * base64 PEM) verifies against a private CA; add `DATABASE_SSL=verify-ca` (or `sslmode=verify-ca`) to check the chain but not the hostname.
  */
-export function resolveSsl(url: string, env: Env = process.env, warn: (message: string) => void = defaultWarn): false | ConnectionOptions {
+export function resolveSsl(url: string, env: Env = process.env): false | ConnectionOptions {
   const u = parse(url);
   if (!u) return false;
   const override = env.DATABASE_SSL?.trim().toLowerCase();
   const mode = u.searchParams.get("sslmode")?.toLowerCase();
-  const supabase = isSupabaseHost(u.hostname);
   const noVerify = override === "no-verify";
-  const tls = noVerify || (mode ? !["disable", "allow", "prefer"].includes(mode) : false) || u.searchParams.get("ssl") === "true" || (supabase && mode !== "disable");
+  const tls = noVerify || (mode ? !["disable", "allow", "prefer"].includes(mode) : false) || u.searchParams.get("ssl") === "true";
   if (!tls) return false;
   if (noVerify) return { rejectUnauthorized: false };
   const ca = parseCa(env.DATABASE_SSL_CA);
   if (ca) return { ca, rejectUnauthorized: true, ...(override === "verify-ca" || mode === "verify-ca" ? { checkServerIdentity: () => undefined } : {}) };
-  // Pooler hosts present *.pooler.supabase.com certificates chained to the bundled root: verify properly.
-  if (supabase && /\.pooler\.supabase\.com$/i.test(u.hostname)) return { ca: SUPABASE_ROOT_CA_2021, rejectUnauthorized: true };
-  if (supabase) {
-    warn("database TLS: Supabase host without DATABASE_SSL_CA, connection is encrypted but the server certificate is NOT verified (set DATABASE_SSL_CA to verify)");
-    return { rejectUnauthorized: false };
-  }
   return { rejectUnauthorized: true };
 }
 
-function defaultWarn(message: string): void {
-  if (warnedUnverified) return;
-  warnedUnverified = true;
-  console.warn(JSON.stringify({ level: 40, msg: message }));
-}
-
 /**
- * Parameters that are not libpq/pg options and must not reach `pg`: Supabase's `supa=base-pooler.x`, Prisma/PgBouncer hints
+ * Parameters that are not libpq/pg options and must not reach `pg`: Prisma/PgBouncer hints
  * (`pgbouncer`, `connection_limit`, `pool_timeout`, `statement_cache_size`, `schema`) and the TLS flags `resolveSsl` already consumed.
  */
-const STRIPPED_PARAMS = ["supa", "pgbouncer", "connection_limit", "pool_timeout", "statement_cache_size", "schema", "sslmode", "ssl"];
+const STRIPPED_PARAMS = ["pgbouncer", "connection_limit", "pool_timeout", "statement_cache_size", "schema", "sslmode", "ssl"];
 
 /** The URL handed to `pg`: unknown/consumed query parameters removed, everything else (credentials included) untouched. */
 export function cleanConnectionString(url: string): string {
@@ -195,7 +147,7 @@ export function cleanConnectionString(url: string): string {
 }
 
 /**
- * Create a drizzle instance on a plain `pg` Pool. Works behind a transaction-mode pooler (Supabase Supavisor on :6543, PgBouncer):
+ * Create a drizzle instance on a plain `pg` Pool. Works behind a transaction-mode pooler (PgBouncer, e.g. Neon's `-pooler` hosts):
  * no session-level state is used and prepared statements are not named (drizzle only names them for an explicit `.prepare(name)`,
  * which this codebase never calls), so transaction pooling is fine.
  * Never add `SET ...`, `LISTEN`, session advisory locks or startup `options` (e.g. `statement_timeout`) here: the pooler rejects
@@ -215,7 +167,7 @@ export function createDb(url: string = resolveDatabaseUrl() ?? DEFAULT_DATABASE_
     connectionTimeoutMillis: options.connectionTimeoutMillis ?? 10_000,
     allowExitOnIdle: true,
     // Poolers reject or ignore startup parameters they do not track: skip the optional one there.
-    ...(isPooledUrl(url) || isSupabasePooler(url) ? {} : { application_name: options.applicationName ?? "blog" }),
+    ...(isPooledUrl(url) ? {} : { application_name: options.applicationName ?? "blog" }),
     ssl: ssl || undefined,
   });
   // An idle client erroring (e.g. server restart) must not crash the process.

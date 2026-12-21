@@ -1,4 +1,4 @@
-import { isDirectSupabaseHost, resolveDatabaseUrl } from "@blog/db";
+import { resolveDatabaseUrl } from "@blog/db";
 import { normalizeServiceUrl, ownPublicHosts, vercelHost } from "@blog/shared/server";
 import { z } from "zod";
 import { derivedPublicOrigin, isPlaceholderUrl, onVercel, vercelTrustedOrigins } from "./lib/origins";
@@ -22,7 +22,7 @@ const csv = z.preprocess(
 
 const EnvSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  /** Falls back to `POSTGRES_URL` (Vercel's Supabase integration, Supavisor transaction pooler) in `loadConfig`. */
+  /** Falls back to `POSTGRES_URL` (Vercel's Neon integration) in `loadConfig`. */
   DATABASE_URL: str.default("postgres://blog:blog@localhost:5432/blog"),
   BETTER_AUTH_SECRET: str,
   /** Unset on Vercel: derived from VERCEL_ENV / VERCEL_URL / VERCEL_PROJECT_PRODUCTION_URL (see lib/origins.ts). */
@@ -65,8 +65,7 @@ const EnvSchema = z.object({
   SMTP_URL: str,
   RESEND_API_KEY: str,
   MAIL_FROM: str,
-  STORAGE_DRIVER: z.preprocess(blank, z.enum(["local", "vercel-blob", "supabase"]).optional()),
-  VECTOR_DRIVER: z.preprocess(blank, z.enum(["pgvector", "supabase"]).default("pgvector")),
+  STORAGE_DRIVER: z.preprocess(blank, z.enum(["local", "vercel-blob"]).optional()),
   BLOB_READ_WRITE_TOKEN: str,
   UPLOAD_DIR: str,
   EMBEDDING_API_URL: str.default("https://api.openai.com/v1"),
@@ -118,8 +117,7 @@ export interface Config {
   social: Partial<Record<"google" | "github" | "linkedin" | "discord", OAuthCredentials>>;
   mailer: { driver: "console" | "smtp" | "resend"; smtpUrl?: string; resendApiKey?: string; from: string };
   /** `unconfigured`: running on Vercel without Vercel Blob; reads work, uploads answer 503 (the filesystem is read-only). */
-  storage: { driver: "local" | "vercel-blob" | "supabase" | "unconfigured"; blobToken?: string; localDir: string };
-  vectors: { driver: "pgvector" | "supabase" };
+  storage: { driver: "local" | "vercel-blob" | "unconfigured"; blobToken?: string; localDir: string };
   embedding: { url: string; apiKey?: string; model: string; enabled: boolean };
   listmonk: { url?: string; user?: string; apiToken?: string; listId?: string; webhookSecret?: string; enabled: boolean };
   /** `url` is where the API POSTs cache invalidations (WEB_REVALIDATE_URL, else derived from the WEB_INTERNAL_URL binding / VERCEL_URL). */
@@ -261,7 +259,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       blobToken: e.BLOB_READ_WRITE_TOKEN,
       localDir: e.UPLOAD_DIR ?? ".data/uploads",
     },
-    vectors: { driver: e.VECTOR_DRIVER },
     embedding: {
       url: e.EMBEDDING_API_URL,
       apiKey: e.EMBEDDING_API_KEY,
@@ -302,7 +299,6 @@ export function configWarnings(config: Config, env: Record<string, string | unde
   if (local(config.siteUrl)) out.push("SITE_URL points at localhost in production: links in emails, RSS and CSRF/trusted origins will be wrong.");
   if (local(config.authUrl)) out.push("BETTER_AUTH_URL points at localhost in production: verification / reset links and cookies will not work for real visitors.");
   if (!resolveDatabaseUrl(env) || local(config.databaseUrl)) out.push("DATABASE_URL (or POSTGRES_URL) is unset or points at localhost in production.");
-  if (config.onVercel && isDirectSupabaseHost(tryUrl(config.databaseUrl)?.hostname ?? "")) out.push("DATABASE_URL points at a Supabase direct host (db.<ref>.supabase.co), which is IPv6-only on the free plan and unreachable from Vercel: use the Supavisor pooler URL (port 6543) instead.");
   if (!config.cronSecret) out.push("CRON_SECRET is not set: /cron/* answers 503, so scheduled posts and newsletters are never published.");
   if (config.mailer.driver === "console") out.push("MAILER_DRIVER=console in production: no email (verification, password reset, newsletter confirmation) is delivered.");
   if (config.storage.driver === "local") out.push("STORAGE_DRIVER=local in production: uploads live on the (ephemeral) function filesystem; use vercel-blob.");

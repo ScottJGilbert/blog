@@ -6,16 +6,14 @@
  *  - MIGRATE_ON_BUILD=0            never migrate
  *  - unset                         migrate only when VERCEL_ENV=preview and a database URL exists; never on local builds
  *  - SEED_ON_BUILD=1               afterwards run the deployment-safe seed (`seedDeployment`: demo posts/tags + SEED_* accounts).
- *                                  Skipped in VERCEL_ENV=production: demo posts do not belong there (run `pnpm db:seed` by hand).
+ *                                  Skipped in VERCEL_ENV=production: demo posts do not belong there.
  *
- * URLs: the direct/session URL (DATABASE_URL_UNPOOLED, else POSTGRES_URL_NON_POOLING) first, then the pooled one
- * (DATABASE_URL, else POSTGRES_URL). Supabase's direct host `db.<ref>.supabase.co` is IPv6-only on the free plan and Vercel builds
- * are IPv4-only, so when it is unreachable the pooler is used instead (see `migrateFirstReachable`).
+ * URL: the direct one (DATABASE_URL_UNPOOLED, else POSTGRES_URL_NON_POOLING), else the pooled one (DATABASE_URL, else POSTGRES_URL).
  * Any failure exits 1, which fails the build. Messages never contain the URL or its password.
  */
 import { fileURLToPath } from "node:url";
 import { createDb, describeUrl, resolveDatabaseUrl, resolveUnpooledUrl, scrubSecrets } from "./client";
-import { errorText, migrateFirstReachable } from "./migrate";
+import { errorText, migrateUrl } from "./migrate";
 import { seedDeployment } from "./seed";
 
 type Env = Record<string, string | undefined>;
@@ -48,32 +46,30 @@ export function planBuild(env: Env = process.env): BuildPlan {
 }
 
 export function failureHint(message: string): string | undefined {
-  if (/self-signed certificate|unable to verify|certificate/i.test(message)) return "TLS verification failed: set DATABASE_SSL_CA (the Supabase CA certificate, PEM or base64) or, as an explicit escape hatch, DATABASE_SSL=no-verify.";
-  if (/tenant or user not found/i.test(message)) return "The pooler does not know this user: on *.pooler.supabase.com the username must be postgres.<project-ref>.";
+  if (/self-signed certificate|unable to verify|certificate/i.test(message)) return "TLS verification failed: set DATABASE_SSL_CA (the server's CA certificate, PEM or base64) or, as an explicit escape hatch, DATABASE_SSL=no-verify.";
   if (/password authentication failed/i.test(message)) return "Wrong password (percent-encode special characters such as @ # / in the URL).";
   return undefined;
 }
 
 export async function migrateOnBuild(env: Env = process.env, log: (message: string) => void = (m) => console.log(`[migrate-on-build] ${m}`)): Promise<"skipped" | "done"> {
   const plan = planBuild(env);
-  if (flag(env.SEED_ON_BUILD) && !plan.seed) log("SEED_ON_BUILD ignored: never seeding demo content into production (run `pnpm db:seed` by hand)");
+  if (flag(env.SEED_ON_BUILD) && !plan.seed) log("SEED_ON_BUILD ignored: never seeding demo content into production");
   if (!plan.migrate && !plan.seed) {
     log(`skipped (${plan.reason})`);
     return "skipped";
   }
-  const urls = [...new Set(plan.migrate ? [resolveUnpooledUrl(env), resolveDatabaseUrl(env)] : [resolveDatabaseUrl(env), resolveUnpooledUrl(env)])].filter((u): u is string => Boolean(u));
-  if (urls.length === 0) throw new Error("a build-time database step is enabled but none of DATABASE_URL, POSTGRES_URL, DATABASE_URL_UNPOOLED, POSTGRES_URL_NON_POOLING is set");
+  const url = resolveUnpooledUrl(env) ?? resolveDatabaseUrl(env);
+  if (!url) throw new Error("a build-time database step is enabled but none of DATABASE_URL, POSTGRES_URL, DATABASE_URL_UNPOOLED, POSTGRES_URL_NON_POOLING is set");
 
-  let used = urls[0]!;
   try {
     if (plan.migrate) {
       log(`applying migrations (${plan.reason})`);
-      used = await migrateFirstReachable(urls, { connectionTimeoutMillis: CONNECT_TIMEOUT_MS, log });
-      log(`migrations applied via ${describeUrl(used)}`);
+      await migrateUrl(url, { connectionTimeoutMillis: CONNECT_TIMEOUT_MS, log });
+      log(`migrations applied via ${describeUrl(url)}`);
     }
     if (plan.seed) {
-      log(`seeding (SEED_ON_BUILD=1) via ${describeUrl(used)}`);
-      const handle = createDb(used, { max: 2, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
+      log(`seeding (SEED_ON_BUILD=1) via ${describeUrl(url)}`);
+      const handle = createDb(url, { max: 2, connectionTimeoutMillis: CONNECT_TIMEOUT_MS });
       try {
         const r = await seedDeployment(handle.db, env, (m) => log(`seed: ${m}`));
         log(`seed done: ${r.tags} tags, ${r.posts} new posts, ${r.users} accounts`);
@@ -82,7 +78,7 @@ export async function migrateOnBuild(env: Env = process.env, log: (message: stri
       }
     }
   } catch (err) {
-    const message = urls.reduce((m, u) => scrubSecrets(m, u), errorText(err));
+    const message = scrubSecrets(errorText(err), url);
     const h = failureHint(message);
     throw new Error(`${message}${h ? `\n  hint: ${h}` : ""}`);
   }

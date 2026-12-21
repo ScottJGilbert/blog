@@ -85,16 +85,15 @@ describe("migrateOnBuild", () => {
     expect(logs.join("\n")).toMatch(/never seeding demo content into production/);
     expect(await queryAs(e.url, null, `select count(*)::int as n from "user"`)).toEqual([{ n: 0 }]);
 
-    const err = await migrateOnBuild({ MIGRATE_ON_BUILD: "1", DATABASE_URL: "postgres://postgres.abc:S3cr3tPw@127.0.0.1:1/postgres" }, () => undefined).catch((x: Error) => x);
+    const err = await migrateOnBuild({ MIGRATE_ON_BUILD: "1", DATABASE_URL: "postgres://owner:S3cr3tPw@127.0.0.1:1/neondb" }, () => undefined).catch((x: Error) => x);
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toMatch(/ECONNREFUSED/);
     expect((err as Error).message).not.toContain("S3cr3tPw");
     await expect(migrateOnBuild({ MIGRATE_ON_BUILD: "1" }, () => undefined)).rejects.toThrow(/none of DATABASE_URL, POSTGRES_URL/);
   });
 
-  it("explains common Supabase failures with the knob to turn", () => {
+  it("explains common failures with the knob to turn", () => {
     expect(failureHint("self-signed certificate in certificate chain")).toMatch(/DATABASE_SSL_CA.*DATABASE_SSL=no-verify/);
-    expect(failureHint("Tenant or user not found")).toMatch(/postgres\.<project-ref>/);
     expect(failureHint("password authentication failed for user")).toMatch(/percent-encode/);
     expect(failureHint("connect ECONNREFUSED")).toBeUndefined();
   });
@@ -112,7 +111,7 @@ describe("migrations are safe behind a transaction-mode pooler", () => {
       return (orig as (...a: unknown[]) => unknown).apply(this, args);
     } as never);
     try {
-      await runMigrations(h.db, MIGRATIONS_FOLDER, { lock: false }); // what migrateUrl does for :6543 URLs
+      await runMigrations(h.db, MIGRATIONS_FOLDER, { lock: false }); // what migrateUrl does for pooled URLs
     } finally {
       spy.mockRestore();
     }

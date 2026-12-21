@@ -13,53 +13,35 @@ Vercel Services is an experimental feature: in the project settings set the **Fr
 verify against the current docs that the prefix handling (`basePath` for admin, prefix stripping for the API) behaves as
 described. The API mounts its router at both `/api` and `/`, and admin sets `basePath` explicitly, to be robust to either.
 
-## 1. Database (Supabase Postgres)
-Supabase is used **only as managed Postgres + pgvector**. We do not use supabase-js, Supabase Auth, Storage or the Data API (PostgREST): auth is
-Better Auth in the API, media is Vercel Blob, and every query goes through `pg`/Drizzle straight to Postgres.
+## 1. Database (Neon Postgres)
+Neon is used as managed Postgres + pgvector. Auth is Better Auth in the API, media is Vercel Blob, and every query goes through `pg`/Drizzle straight to Postgres.
 
-**Create the project**: new Supabase project in a region close to your Vercel functions; pick a database password (letters and digits are easiest;
-if it contains `@ # / : ? %` it must be percent-encoded inside the URL). Use a separate project (or at least a separate database) for production and previews.
-Either install the **Supabase integration from the Vercel Marketplace** (it injects `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `POSTGRES_PRISMA_URL`,
-`POSTGRES_HOST/USER/PASSWORD/DATABASE`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`) or copy strings by hand from
-**Project → Connect** (formerly *Settings → Database → Connection string*) into Vercel env vars. The code reads, in this order:
+**Use two separate Neon projects**, one for production and one for previews, each installed from the Vercel Marketplace and connected to **only** its own Vercel environment, in the same region as the functions.
+The integration injects everything the code needs. It reads, in this order:
 
-| What | Variable (first one set wins) | Which Supabase string |
+| What | Variable (first one set wins) | Which Neon string |
 | --- | --- | --- |
-| Runtime queries (API) | `DATABASE_URL`, else `POSTGRES_URL` | **Transaction pooler**, port **6543** (`postgres://postgres.<ref>:…@aws-0-<region>.pooler.supabase.com:6543/postgres`). The user is `postgres.<ref>` on every pooler host. |
-| Migrations | `DATABASE_URL_UNPOOLED`, else `POSTGRES_URL_NON_POOLING` | **Session pooler** (port 5432, IPv4) or the **direct** string (`db.<ref>.supabase.co:5432`, IPv6-only on free plans). Optional: without it migrations run through the transaction pooler. `pnpm db:seed` uses the runtime URL. |
+| Runtime queries (API) | `DATABASE_URL`, else `POSTGRES_URL` | **Pooled** (host contains `-pooler`) |
+| Migrations and the build-time seed | `DATABASE_URL_UNPOOLED`, else `POSTGRES_URL_NON_POOLING`, else the runtime URL | **Direct** (no `-pooler`) |
 
-The `SUPABASE_*` / `POSTGRES_PRISMA_URL` variables are unused. `SUPABASE_SERVICE_ROLE_KEY` bypasses row level security and `SUPABASE_JWT_SECRET` can mint any token:
-do not expose them to the three services (remove or unscope them in the Vercel project) and rotate them if they ever leaked.
+Store-prefixed variables (`<STORE>_POSTGRES_URL`) are ignored, so connect the store without a custom prefix.
 
-* **IPv4**: Vercel functions and builds have IPv4-only egress. The direct host `db.<ref>.supabase.co` has no IPv4 address on free plans, so the runtime must use the pooler URL
-  (`/api/health` operators get a config warning when `DATABASE_URL` is a direct host on Vercel). The build-time migration prefers the direct/session URL and **automatically falls back to the pooled URL**
-  (logging why) when `db.<ref>.supabase.co` is unreachable (`ENETUNREACH`, `EADDRNOTAVAIL`, `ENOTFOUND`, `EAI_AGAIN`, `ETIMEDOUT`).
-* **Transaction pooler (Supavisor, port 6543)**: no session state survives between statements. The code therefore uses no `SET`, `LISTEN`, session advisory locks or named prepared statements
-  (a test records every statement a migration issues), skips the optional `application_name` startup parameter on pooler hosts, and strips the `supa=…`, `pgbouncer`, `connection_limit` URL parameters before they reach `pg`.
-  Migrations on a 6543 URL work but are not serialised by an advisory lock (the session lock is taken only on direct/session URLs): avoid running two migrations at once.
-* **Connection limits**: free plans have a small connection budget. Each Vercel instance keeps at most **3** connections (`DATABASE_POOL_MAX` overrides) and closes idle ones after 5 s; the pooler multiplexes them onto the database.
-* **TLS**: Supabase certificates chain to a Supabase CA that is *not* in Node's trust store, and `pg` treats `sslmode=require` as strict verification, which fails with `self-signed certificate in certificate chain`. Options:
-  1. **Recommended**: download the CA (*Project → Database settings → SSL Configuration → Download certificate*) and set `DATABASE_SSL_CA` to the PEM or its base64 (`base64 -w0 prod-ca-2021.crt`). The chain and hostname are then verified.
-     If the pooler presents a certificate for a different hostname, add `DATABASE_SSL=verify-ca` (chain only; **unverified against a real project**, see risks below).
-  2. **Default for `*.supabase.com` / `*.supabase.co` without a CA**: TLS with `rejectUnauthorized: false`: traffic is encrypted but a man-in-the-middle would not be detected. A warning is logged once per instance.
-  3. `DATABASE_SSL=no-verify`: the same, explicitly, for any host. Other hosts are never downgraded implicitly (`sslmode=require` stays strict); `sslmode=disable` (local Postgres) turns TLS off.
-* **pgvector**: enable it under *Database → Extensions → vector* (Supabase puts it in the `extensions` schema), or let migration `0000` do it: the migrator creates it `WITH SCHEMA extensions` when that schema exists and
-  runs the migrations with `SET LOCAL search_path` including it. Runtime queries look the extension's schema up once and schema-qualify `vector` and `<=>`, so nothing depends on the connection's `search_path` (a pooler cannot `SET` it).
-  The HNSW index and the search/related-posts SQL are covered by tests with the extension in `public` and in `extensions`.
-* **Migrations**: `DATABASE_URL_UNPOOLED=… pnpm db:migrate` from your machine/CI, or at build time (below). After each run the Data API lockdown is re-applied.
+* **Pooler (PgBouncer, transaction mode)**: no session state survives between statements. The code therefore uses no `SET`, `LISTEN`, session advisory locks or named prepared statements
+  (a test records every statement a migration issues), skips the optional `application_name` startup parameter on pooler hosts, and strips Prisma/PgBouncer hints from the URL before they reach `pg`.
+  Migrations through the pooler work but are not serialised by an advisory lock (taken only on direct URLs): avoid running two at once.
+* **Connection limits**: each Vercel instance keeps at most **3** connections (`DATABASE_POOL_MAX` overrides) and closes idle ones after 5 s; the pooler multiplexes them onto the database.
+* **TLS**: `sslmode=require` means strict verification against the system CAs, which Neon's certificates pass: nothing to configure. For another host with a private CA set `DATABASE_SSL_CA` (PEM or base64 PEM), plus
+  `DATABASE_SSL=verify-ca` to skip the hostname check. `DATABASE_SSL=no-verify` turns verification off explicitly; `sslmode=disable` (local Postgres) turns TLS off.
+* **pgvector**: migration `0000` runs `CREATE EXTENSION IF NOT EXISTS vector`; there is nothing to enable by hand.
+* **Migration `0003_supabase_lockdown`** is history from an earlier host. It does nothing on Neon or plain Postgres; keep the file, because applied migrations must not be edited or removed.
+* **Migrations**: `DATABASE_URL_UNPOOLED=… pnpm db:migrate` from your machine/CI, or at build time (below).
 * **Build-time migrations** (for when nobody can reach Postgres from a shell): the `api` service build (`pnpm --filter @blog/api build`) first runs `packages/db/src/migrate-on-build.ts`.
   `MIGRATE_ON_BUILD=1` migrates in any environment, `MIGRATE_ON_BUILD=0` never; unset = only on `VERCEL_ENV=preview` when a database URL exists; local builds never migrate. It logs `[migrate-on-build] …` lines (host only, never the URL/password),
-  uses a 15 s connect timeout and a 5 min overall limit, and **any failure fails the build** (with a hint for TLS / pooler-user / password errors).
+  uses a 15 s connect timeout and a 5 min overall limit, and **any failure fails the build** (with a hint for TLS / password errors).
   `SEED_ON_BUILD=1` then seeds demo tags and posts (existing posts are left alone) plus **your** accounts: `SEED_ADMIN_EMAIL` + `SEED_ADMIN_PASSWORD` (>= 16 characters, not a known default) and optionally a verified reader
   `SEED_READER_EMAIL` + `SEED_READER_PASSWORD` for end-to-end tests. Missing or weak values are refused with a loud log line and no account is created. On Vercel the public demo accounts (`admin@example.com` …) are **never** created.
-  Existing accounts keep their password unless `SEED_RESET_PASSWORDS=1`. The seed is skipped in `VERCEL_ENV=production` (run `pnpm db:seed` by hand if you really want demo content there). Remove `SEED_*` once the accounts exist.
-* **Data API lockdown (important)**: Supabase exposes schema `public` through PostgREST to the **public** anon key and to every signed-in `authenticated` user, and tables created by SQL migrations have row level security *off* and are granted to those
-  roles by default: anyone holding the anon key (it ships in every Supabase client bundle and is easy to find) could read `user`, `session`, `account` (password hashes, tokens) and write to the rest. Migration `0003_supabase_lockdown` therefore
-  enables RLS (with no policies, i.e. deny-all) on every table of `public` and `drizzle`, revokes all privileges on tables/sequences/functions of `public` from `anon` and `authenticated`, and revokes the default privileges for future objects.
-  It does nothing unless those roles exist (plain Postgres, local). RLS is deliberately not `FORCE`d: the app connects as the table owner (`postgres`, which also has `BYPASSRLS`), and forcing it would apply RLS to the owner too.
-  `runMigrations` re-applies the same statements after every run, so a table added by a later migration is covered even if its author forgot. **Admin → Settings → Database** shows `Supabase Data API: locked` (or a red warning when any `public`
-  table is still reachable by anon/authenticated; also `GET /api/admin/system` → `dataApiExposure: locked | open | n/a`). The runtime role must own the tables (or have `BYPASSRLS`), which holds when migrations and the app use the same `postgres.<ref>` login.
-  Belt and braces in the dashboard: *Project Settings → Data API* → turn the Data API off (or remove `public` from *Exposed schemas*). If you ever add a table through the Supabase dashboard, run `pnpm db:migrate` again.
+  Existing accounts keep their password unless `SEED_RESET_PASSWORDS=1`. The seed is skipped in `VERCEL_ENV=production`. Remove `SEED_*` once the accounts exist.
+* **`pnpm db:seed` only touches a local database** (localhost, or a Docker Compose service name). For any other host it stops before connecting. `SEED_ALLOW_REMOTE=1` overrides that; even then the public demo accounts are not created, only demo posts and the `SEED_*` accounts.
 
 ## 2. Environment variables
 
@@ -72,7 +54,7 @@ For a working production deployment:
 
 | Consumer | Set/configure | Notes |
 | --- | --- | --- |
-| API | A production Postgres URL (`DATABASE_URL`, `POSTGRES_URL`, or the integration's `*_POSTGRES_URL`); `BETTER_AUTH_SECRET`; `ADMIN_EMAILS`; `CRON_SECRET`; `REVALIDATE_SECRET` | `BETTER_AUTH_SECRET` must be a non-placeholder random value with at least 32 characters. `DATABASE_URL` takes precedence; use the Supabase transaction pooler (6543) for runtime queries. `ADMIN_EMAILS` is a comma-separated allowlist; verify the account's email before it receives the admin role. |
+| API | A production Postgres URL (`DATABASE_URL` or `POSTGRES_URL`); `BETTER_AUTH_SECRET`; `ADMIN_EMAILS`; `CRON_SECRET`; `REVALIDATE_SECRET` | `BETTER_AUTH_SECRET` must be a non-placeholder random value with at least 32 characters. `DATABASE_URL` takes precedence; use the pooled URL for runtime queries. `ADMIN_EMAILS` is a comma-separated allowlist; verify the account's email before it receives the admin role. |
 | Web + admin | API service binding, which supplies `API_INTERNAL_URL` | Do not hard-code the public site URL for service-to-service API calls when using Vercel Services. The examples default to localhost for local development. |
 | Web + API | `SITE_URL`, `BETTER_AUTH_URL` when using a custom production domain | These may be omitted on Vercel when using the deployment URL; set both to the same canonical HTTPS origin for a custom domain. |
 | Web | `REVALIDATE_SECRET` | Must match the API value. The web endpoint is disabled (404) when unset. |
@@ -87,16 +69,12 @@ are already allowed. Embeddings (`EMBEDDING_API_KEY`), newsletters (`LISTMONK_*`
 protects the cron routes, while `REVALIDATE_SECRET` enables cache invalidation; both are required for those production features,
 but do not prevent the rest of the app from starting.
 
-The Supabase integration can inject a pooled and an unpooled URL. Runtime queries use `DATABASE_URL`, then `POSTGRES_URL`, then
-`*_POSTGRES_URL`; migrations prefer `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, then `*_POSTGRES_URL_NON_POOLING`.
-The optional direct/session URL is for migrations and seed only. Do not expose unused Supabase service-role/JWT secrets to the
-services: the app connects directly to Postgres and does not use Supabase Auth, Storage, or the Data API.
-
 ### Social sign-in
 Each provider needs its `<NAME>_CLIENT_ID` + `<NAME>_CLIENT_SECRET` (API) and `NEXT_PUBLIC_AUTH_<NAME>=1` (shows the button on the site and the admin login; read at **build** time, so redeploy after changing it).
 `<NAME>` is `GOOGLE`, `GITHUB`, `LINKEDIN` or `DISCORD`. Register these callback URLs (the origin must equal `BETTER_AUTH_URL`), with `<name>` in lower case:
 
 * Production: `https://your-domain/api/auth/callback/<name>`
+* Preview: `https://your-preview-domain/api/auth/callback/<name>`, registered as separate apps
 * Local: `http://localhost:3000/api/auth/callback/<name>`
 
 | Provider | Where | Notes |
@@ -106,20 +84,20 @@ Each provider needs its `<NAME>_CLIENT_ID` + `<NAME>_CLIENT_SECRET` (API) and `N
 | LinkedIn | [Developer portal](https://www.linkedin.com/developers/apps) → *Create app* | *Products* tab: add **Sign In with LinkedIn using OpenID Connect**. Callback URLs go in the *Auth* tab. |
 | Discord | [Developer portal](https://discord.com/developers/applications) → *New Application* → *OAuth2* | Callback URLs go in *Redirects*. No bot needed. |
 
-Vercel preview URLs are not registered with the providers, so use email + password there; scope the variables above to Production. Try each button once after setup.
+The changing `*.vercel.app` preview URLs cannot be registered, so attach a fixed domain to the preview branch, set `SITE_URL` and `BETTER_AUTH_URL` to it, and scope each set of credentials to its own environment. Try each button once after setup.
 If a provider reports the email as unverified, the user must click our verification mail before getting a session. Signing in with another provider joins the existing account only when the email is verified on both sides.
 
-### Adapters (self-hosted vs Supabase)
-The API reaches every swappable backend through one interface on `deps`, chosen by its own env var, so the same code runs under docker compose (plain Postgres, local disk) and on Vercel + Supabase. Auth is Better Auth in both environments.
+### Adapters
+The API reaches every swappable backend through one interface on `deps`, so the same code runs under docker compose (local disk) and on Vercel. Auth and Postgres are the same in both.
 
 | Capability | Interface | Env var | Drivers |
 | --- | --- | --- | --- |
-| Post vectors (storage + similarity search) | `deps.vectors` (`services/vectors/types.ts`) | `VECTOR_DRIVER` | `pgvector` (default; any Postgres, Supabase included), `supabase` (placeholder, 501) |
-| Media files | `deps.storage` (`services/storage/types.ts`) | `STORAGE_DRIVER` | `local`, `vercel-blob`, `supabase` (placeholder, 501) |
+| Post vectors (storage + similarity search) | `deps.vectors` (`services/vectors/types.ts`) | none | pgvector in the app's Postgres |
+| Media files | `deps.storage` (`services/storage/types.ts`) | `STORAGE_DRIVER` | `local`, `vercel-blob` |
 | Embedding generation | `deps.embeddings` | `EMBEDDING_API_*` | OpenAI-compatible, disabled |
 | Mail / newsletters | `deps.mailer`, `deps.newsletter` | `MAILER_DRIVER`, `LISTMONK_*` | see above |
 
-The posts and admin services never write vector SQL; a new driver implements `VectorStore` / `Storage`, is added to the `create*` factory and the env enum in `config.ts`, and needs nothing else. Reads degrade (search → full-text, related → tag overlap) if a vector driver fails; uploads on a placeholder answer 501.
+The posts and admin services never write vector SQL. Reads degrade (search → full-text, related → tag overlap) if the vector store fails.
 
 The first admin: sign up with an address listed in `ADMIN_EMAILS` and verify the email (or `pnpm --filter @blog/api make-admin you@example.com`).
 
@@ -141,7 +119,7 @@ With Docker (full stack behind a Caddy reverse proxy that mirrors the Vercel Ser
 * `bindings` inject an absolute internal URL (e.g. `https://api.<id>.services.vercel-infra.com`) that is not subject to Deployment Protection: web and admin get `API_INTERNAL_URL` this way.
 * Bindings must not be circular (`CIRCULAR_SERVICE_BINDING`), so the API cannot bind web. It revalidates web via the deployment URL and the `x-vercel-protection-bypass` header (`VERCEL_AUTOMATION_BYPASS_SECRET`, create it once under Project → Deployment Protection → Protection Bypass for Automation).
 * **Image optimization:** `/_next/image` (and `/_vercel/image`) answer with the web app's 404 page behind a service rewrite, so `next/image` is configured `unoptimized` on Vercel (`apps/web/next.config.ts`; `IMAGE_OPTIMIZATION=1` opts back in). Uploads are capped at 4 MB.
-* **Supabase integration variables are prefixed** by the store name (e.g. `SUPABASE_STORAGE_POSTGRES_URL`); the DB client accepts `DATABASE_URL`, `POSTGRES_URL`, or any `*_POSTGRES_URL` (and the `*_POSTGRES_URL_NON_POOLING` equivalent). Remove the unused `*_SERVICE_ROLE_KEY`, `*_SECRET_KEY` and `*_JWT_SECRET` from the project env: nothing here uses them and they bypass RLS.
+* **Only `main` and `full-application` deploy** (`git.deploymentEnabled` in `vercel.json`). Every preview build migrates the one preview database, so other branches must not build. A branch needs this file to be covered by the rule.
 * **Better Auth keeps its own per-instance limiter** (e.g. 3 sign-ins per 10 s per IP); our shared Postgres-backed limiters sit on top for comments, subscribe and auth writes.
 * **Previews run `pnpm db:migrate` and (optionally) the preview seed at API build time** (`packages/db/src/migrate-on-build.ts`): `SEED_ON_BUILD=1`, `SEED_ADMIN_EMAIL/PASSWORD`, `SEED_READER_EMAIL/PASSWORD`. Production builds migrate only with `MIGRATE_ON_BUILD=1` and never seed.
-* **End-to-end tests for a preview** live in `e2e/preview/` (`preview.e2e.mjs`, `deep.e2e.mjs`, `browser.e2e.mjs`); they need `BASE`, `BYPASS` (Protection Bypass for Automation secret) and the seeded account credentials, and can be run from a Vercel Sandbox because third-party networks may block `*.vercel.app`.
+* **End-to-end tests for a preview** live in `e2e/preview/` (`preview.e2e.mjs`, `deep.e2e.mjs`, `browser.e2e.mjs`); they need `BASE`, `BYPASS` (Protection Bypass for Automation secret) the seeded account credentials (`ADMIN_EMAIL/PASSWORD`, `READER_EMAIL/PASSWORD`), `CRON_SECRET` and `MAILER_DRIVER=resend` on the deployment (test mail goes to `delivered+…@resend.dev`), and can be run from a Vercel Sandbox because third-party networks may block `*.vercel.app`.
