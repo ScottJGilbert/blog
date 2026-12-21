@@ -2,8 +2,7 @@ import type { Section } from "@blog/shared";
 
 /**
  * Where post embeddings are stored and searched. The rest of the API only talks to this interface (`deps.vectors`), so the
- * backing store can be swapped per environment with `VECTOR_DRIVER` (plain Postgres + pgvector for docker compose,
- * Supabase for the serverless deployment) without touching the posts service.
+ * backing store can be swapped without touching the posts service.
  *
  * Embedding *generation* is a separate concern (`deps.embeddings`); a store only persists and queries vectors.
  */
@@ -21,13 +20,12 @@ export interface VectorFilter {
 }
 
 export interface VectorStore {
-  readonly driver: "pgvector" | "supabase";
   /** Content hash stored with each post's vector (posts without a vector are absent from the map). */
   contentHashes(postIds: string[]): Promise<Map<string, string>>;
   has(postId: string): Promise<boolean>;
   /** Insert or replace the vector of a post. */
   upsert(postId: string, entry: { model: string; contentHash: string; vector: number[] }): Promise<void>;
-  /** Drop the vector of a post (missing is not an error). The pgvector driver also gets this from `ON DELETE CASCADE`. */
+  /** Drop the vector of a post (missing is not an error). Postgres also gets this from `ON DELETE CASCADE`. */
   remove(postId: string): Promise<void>;
   /** Posts most similar to a stored post, best first, never the post itself. `[]` when the post has no vector. */
   similarTo(postId: string, opts: { limit: number; filter: VectorFilter }): Promise<VectorHit[]>;

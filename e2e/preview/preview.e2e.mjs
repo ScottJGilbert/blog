@@ -71,7 +71,7 @@ r = await req("/admin", { jar: aj }); ok("admin dashboard with cookie", r.status
 for (const p of ["/admin/posts", "/admin/media", "/admin/users", "/admin/comments", "/admin/newsletters", "/admin/subscribers", "/admin/api-keys", "/admin/settings", "/admin/posts/new"]) { r = await req(p, { jar: aj }); ok(`admin page ${p}`, r.status === 200 && !/Not authorised|could not load/i.test(r.text), r.status + " " + (r.text || "").slice(0, 80)); }
 r = await req("/api/admin/stats", { jar: aj }); ok("admin stats", r.status === 200 && r.json?.data?.posts, r.text?.slice(0, 120));
 r = await req("/api/admin/system", { jar: aj }); console.log("system:", JSON.stringify(r.json?.data));
-ok("system: db/storage/data-api", r.status === 200 && r.json?.data?.dataApiExposure === "locked" && r.json?.data?.storage === "vercel-blob", JSON.stringify(r.json?.data));
+ok("system: db/storage/mailer", r.status === 200 && r.json?.data?.db === "up" && r.json?.data?.mailer === "resend" && r.json?.data?.storage === "vercel-blob", JSON.stringify(r.json?.data));
 // alias variant: sign in via the unique deployment URL host too is covered by BASE_ALT if set
 await sleep(11000);
 if (process.env.BASE_ALT) { const j2 = new Jar(); const saved = BASE; r = await fetch(process.env.BASE_ALT + "/api/auth/sign-in/email", { method: "POST", headers: { "x-vercel-protection-bypass": BYPASS, "content-type": "application/json", origin: process.env.BASE_ALT }, body: JSON.stringify(ADMIN) }); ok("sign-in via deployment-url origin", r.status === 200, String(r.status)); }
@@ -107,7 +107,7 @@ const cid = r.json?.data?.id;
 r = await req(`/api/posts/${first.slug}/comments`, { jar: rj }); ok("comments list private cache", r.status === 200 && /no-store|private/.test(r.headers.get("cache-control") ?? ""), r.headers.get("cache-control"));
 if (cid) { r = await req(`/api/comments/${cid}`, { method: "DELETE", jar: rj }); ok("delete own comment", r.status === 204, r.status); }
 // newsletter
-r = await req("/api/newsletter/subscribe", { method: "POST", body: { email: `e2e-${Date.now()}@example.com`, source: "e2e" } }); ok("newsletter subscribe 202", r.status === 202, r.status + " " + r.text?.slice(0, 120));
+r = await req("/api/newsletter/subscribe", { method: "POST", body: { email: `delivered+e2e-${Date.now()}@resend.dev`, source: "e2e" } }); ok("newsletter subscribe 202", r.status === 202, r.status + " " + r.text?.slice(0, 120));
 // api keys + v1 comments
 r = await req("/api/admin/api-keys", { method: "POST", jar: aj, body: { name: "e2e", scopes: ["posts:read", "comments:read"] } }); ok("create api key", r.status === 201 && r.json?.data?.key?.startsWith("blg_"), r.status + " " + r.text?.slice(0, 100));
 const key = r.json?.data?.key; const kid = r.json?.data?.id;

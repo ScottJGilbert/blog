@@ -12,7 +12,7 @@ Convert the single Next.js blog frontend into a full-stack platform:
 | Public site | Next.js 16 (App Router) | `apps/web` | 3000 | `/` |
 | Admin | Next.js 16, `basePath: "/admin"` | `apps/admin` | 3001 | `/admin` |
 | API | Express 5 + TypeScript | `apps/api` | 4000 | `/api` |
-| DB | Postgres + pgvector (Supabase Postgres in prod, see DEPLOYMENT.md) | `packages/db` | 5432 | — |
+| DB | Postgres + pgvector (Neon in prod, see DEPLOYMENT.md) | `packages/db` | 5432 | — |
 | Newsletters | listmonk (container, external host) | `docker-compose.yml` | 9000 | not routed; API-only |
 | Content standard | TypeScript lib + normative doc | `packages/content` | — | — |
 | Shared DTOs/client | zod schemas + typed fetch client | `packages/shared` | — | — |
@@ -65,10 +65,10 @@ unset. Do not copy local defaults to production.
 
 | Variables | Purpose and current behavior |
 | --- | --- |
-| `DATABASE_URL` | Runtime Postgres URL. Defaults locally to `postgres://blog:blog@localhost:5432/blog`; on Vercel also accepts `POSTGRES_URL` or a store-prefixed `*_POSTGRES_URL`. Use the Supabase transaction pooler (port 6543) at runtime. |
-| `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING`, `*_POSTGRES_URL_NON_POOLING` | Optional migration connection; prefers a session pooler or direct connection. If unset, migrations fall back to the runtime URL. |
+| `DATABASE_URL` | Runtime Postgres URL. Defaults locally to `postgres://blog:blog@localhost:5432/blog`; also accepts `POSTGRES_URL`. Use the pooled URL at runtime. |
+| `DATABASE_URL_UNPOOLED`, `POSTGRES_URL_NON_POOLING` | Optional direct connection for migrations and the build-time seed. If unset, they use the runtime URL. |
 | `TEST_DATABASE_URL` | Test database, default `postgres://blog:blog@localhost:5432/blog_test`. `TEST_DB_SHARED=1` makes API tests use it directly instead of creating isolated per-file databases. |
-| `DATABASE_SSL_CA`, `DATABASE_SSL`, `DATABASE_POOL_MAX` | Optional TLS CA (PEM or base64), TLS mode (`verify-ca` or explicit `no-verify`), and pool size. See [deployment](DEPLOYMENT.md#1-database-supabase-postgres). |
+| `DATABASE_SSL_CA`, `DATABASE_SSL`, `DATABASE_POOL_MAX` | Optional TLS CA (PEM or base64), TLS mode (`verify-ca` or explicit `no-verify`), and pool size. See [deployment](DEPLOYMENT.md#1-database-neon-postgres). |
 | `BETTER_AUTH_SECRET` | Required in production; generate at least 32 random characters with `openssl rand -base64 32`. Development has a built-in non-production secret. |
 | `BETTER_AUTH_URL`, `SITE_URL` | Public site origins used for auth links, canonical URLs, and trusted browser origins. Default to `http://localhost:3000`; on Vercel, unset values derive from the deployment. Set both to the real origin for a custom production domain. |
 | `SITE_NAME`, `ADMIN_EMAILS`, `REQUIRE_EMAIL_VERIFICATION`, `TRUSTED_ORIGINS`, `TRUST_PROXY` | Site identity; comma-separated admin email allowlist (an account becomes admin after its email is verified); email-verification policy (default `true`); extra trusted browser origins; trusted proxy hop count (Vercel: `1`, directly exposed server: `0`). |
@@ -80,14 +80,13 @@ unset. Do not copy local defaults to production.
 | Variables | Purpose and current behavior |
 | --- | --- |
 | `MAILER_DRIVER`, `SMTP_URL`, `RESEND_API_KEY`, `MAIL_FROM` | Email driver (`console` by default, or `smtp` / `resend`), connection/API key, and sender. Configure a real sender in production to deliver verification and password-reset mail. |
-| `STORAGE_DRIVER`, `UPLOAD_DIR`, `BLOB_READ_WRITE_TOKEN` | Media storage (`local` by default; `vercel-blob` needs the Blob token). Vercel's filesystem is read-only, so without Blob uploads return `503`. The `supabase` storage option is a placeholder, not a working backend. |
-| `VECTOR_DRIVER` | Vector backend (`pgvector` by default); `supabase` is currently a placeholder. |
+| `STORAGE_DRIVER`, `UPLOAD_DIR`, `BLOB_READ_WRITE_TOKEN` | Media storage (`local` by default; `vercel-blob` needs the Blob token). Vercel's filesystem is read-only, so without Blob uploads return `503`. |
 | `EMBEDDING_API_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` | OpenAI-compatible embedding endpoint (default URL and `text-embedding-3-small` model). Embeddings and semantic search are disabled when the key is empty. |
 | `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_WEBHOOK_SECRET`, `LISTMONK_AUTH_SCHEME`, `LISTMONK_TEMPLATE_ID`, `LISTMONK_FROM_EMAIL` | Optional newsletter provider and campaign settings. With no URL, the API uses a no-op provider. See [newsletter setup](NEWSLETTERS.md). |
 | `WEB_REVALIDATE_URL`, `WEB_INTERNAL_URL`, `REVALIDATE_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET` | Cache revalidation target and shared secret. The target is explicit, then `WEB_INTERNAL_URL`, then this deployment's public URL; protected Vercel previews need the bypass secret. Avoid a circular API-to-web service binding. |
 | `CRON_SECRET` | Bearer secret for scheduled publishing and newsletter cron endpoints. |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORE`, `REINDEX_BUDGET_MS` | Rate-limit enable switch (enabled outside tests by default), abuse-sensitive limiter store (`memory` locally, `postgres` on Vercel), and per-request embedding reindex time budget (240000 ms on Vercel; unlimited elsewhere). |
-| `MIGRATE_ON_BUILD`, `SEED_ON_BUILD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_READER_EMAIL`, `SEED_READER_PASSWORD`, `SEED_RESET_PASSWORDS` | Optional deployment build migration/preview-seed controls. See [build-time migrations](DEPLOYMENT.md#1-database-supabase-postgres). |
+| `MIGRATE_ON_BUILD`, `SEED_ON_BUILD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_READER_EMAIL`, `SEED_READER_PASSWORD`, `SEED_RESET_PASSWORDS`, `SEED_ALLOW_REMOTE` | Optional deployment build migration/preview-seed controls. See [build-time migrations](DEPLOYMENT.md#1-database-neon-postgres). |
 
 ### Web and admin
 
@@ -131,7 +130,7 @@ All ids are `uuid` (default `gen_random_uuid()`) except Better Auth tables (text
 * `api_key`: id, `name`, `prefix` (first 8 chars, shown in UI), `key_hash` (sha256), `scopes` text[] (`posts:read`,`comments:read`,`tags:read`), `last_used_at`, `revoked_at`, `created_by`, created_at. Keys are shown once on creation, format `blg_<random>`.
 * `audit_log`: id, actor_id, action, target_type, target_id, meta jsonb, created_at (admin mutations write here).
 
-Seed script (`pnpm db:seed`): idempotent; creates tags, ~6 realistic published posts across both sections with valid Lexical JSON covering all node types in §6, plus (non-production only) an admin `admin@example.com / admin-password-123` and a reader `reader@example.com / reader-password-123` with a few comments.
+Seed script (`pnpm db:seed`): idempotent; creates tags, ~6 realistic published posts across both sections with valid Lexical JSON covering all node types in §6, plus (non-production only) an admin `admin@example.com / admin-password-123` and a reader `reader@example.com / reader-password-123` with a few comments. It refuses any database that is not local unless `SEED_ALLOW_REMOTE=1`, and never creates those two public accounts on one.
 
 ## 5. HTTP API contract (`apps/api`)
 

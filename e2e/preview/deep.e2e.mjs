@@ -47,7 +47,7 @@ r = await req("/api/cron/publish-scheduled", { headers: { authorization: `Bearer
 let live = 0; for (let i = 0; i < 8 && live !== 200; i++) { live = (await req(`/engineering/${sslug}`)).status; if (live !== 200) await sleep(1500); } ok("scheduled post live on web after cron (revalidation)", live === 200, String(live));
 r = await Promise.all([1, 2, 3].map(() => req("/api/cron/publish-scheduled", { headers: { authorization: `Bearer ${CRON}` } }))); ok("cron overlapping invocations are safe", r.every((x) => x.status === 200), r.map((x) => x.status).join());
 
-// ---- concurrency / connection pool (Supabase pooler limits) + cold-ish latency
+// ---- concurrency / connection pool (Neon pooler limits) + cold-ish latency
 const reqs = Array.from({ length: 80 }, (_, i) => req(i % 2 ? `/api/posts?pageSize=${1 + (i % 5)}&page=${1 + (i % 3)}` : `/api/search?q=${["postgres", "search", "api", "typescript"][i % 4]}&page=1&pageSize=${1 + (i % 7)}`));
 const out = await Promise.all(reqs); const bad = out.filter((x) => x.status !== 200); const lat = out.map((x) => x.ms).sort((a, b) => a - b);
 ok("80 concurrent DB-backed requests all 200", bad.length === 0, bad.slice(0, 3).map((x) => `${x.status} ${x.text.slice(0, 120)}`).join(" | "));
@@ -55,8 +55,8 @@ console.log(`latency p50=${lat[40]}ms p95=${lat[76]}ms max=${lat[79]}ms`);
 const web = await Promise.all(Array.from({ length: 30 }, (_, i) => req(`/engineering?page=1&tag=${["postgres", "search", "api"][i % 3]}`))); ok("30 concurrent SSR listing renders all 200", web.every((x) => x.status === 200), web.filter((x) => x.status !== 200).slice(0, 2).map((x) => x.status + x.text.slice(0, 80)).join("|"));
 const wl = web.map((x) => x.ms).sort((a, b) => a - b); console.log(`ssr p50=${wl[15]}ms p95=${wl[28]}ms`);
 
-// ---- signup (verification mail cannot be delivered with the console mailer: must fail soft, not 500)
-const em = `signup-${Date.now()}@example.com`; await sleep(11000);
+// ---- signup (resend.dev is Resend's test inbox: accepted, delivered nowhere, no bounce against our domain)
+const em = `delivered+signup-${Date.now()}@resend.dev`; await sleep(11000);
 r = await req("/api/auth/sign-up/email", { method: "POST", body: { email: em, password: "A-long-test-password-123", name: "Signup Test" } }); ok("sign-up responds without 5xx", r.status < 500, `${r.status} ${r.text.slice(0, 200)}`);
 await sleep(11000); r = await req("/api/auth/sign-in/email", { method: "POST", body: { email: em, password: "A-long-test-password-123" } }); ok("unverified user cannot sign in (403)", r.status === 403, `${r.status} ${r.text.slice(0, 160)}`);
 

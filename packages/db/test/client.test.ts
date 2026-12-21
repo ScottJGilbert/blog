@@ -23,22 +23,19 @@ describe("createDb", () => {
     await h.close();
   });
 
-  it("enables TLS for sslmode=require / supabase hosts, not for localhost", async () => {
+  it("enables TLS for sslmode=require, not for localhost", async () => {
     const strict = createDb("postgres://u:p@db.example.org/db?sslmode=require");
     const opts = strict.pool.options as { ssl?: { rejectUnauthorized?: boolean }; connectionString?: string };
     expect(opts.ssl).toMatchObject({ rejectUnauthorized: true }); // never downgraded for other hosts
     expect(opts.connectionString).not.toMatch(/sslmode/);
     await strict.close();
-    const bare = createDb("postgres://u:p@aws-0-eu-west-2.pooler.supabase.com:6543/postgres");
-    expect((bare.pool.options as { ssl?: unknown }).ssl).toBeTruthy();
-    await bare.close();
     const local = createDb("postgres://blog:blog@localhost:5432/blog");
     expect((local.pool.options as { ssl?: unknown }).ssl).toBeFalsy();
     await local.close();
   });
 
   it("is pooler-safe: no startup parameters on pooled URLs, small pool + generous connect timeout on Vercel", async () => {
-    const pooled = createDb("postgres://postgres.abc:p@aws-0-eu-west-2.pooler.supabase.com:6543/postgres?sslmode=require&supa=base-pooler.x");
+    const pooled = createDb("postgres://u:p@ep-x-pooler.us-east-1.aws.neon.tech/neondb?sslmode=require");
     expect(pooled.pool.options).not.toHaveProperty("application_name"); // PgBouncer rejects startup parameters it does not track
     expect(pooled.pool.options).toMatchObject({ allowExitOnIdle: true, connectionTimeoutMillis: 10_000 });
     await pooled.close();

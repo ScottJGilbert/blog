@@ -4,8 +4,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createDb, DEFAULT_TEST_DATABASE_URL } from "../src/client";
 
 /**
- * Real TLS handshakes against the test server's own self-signed certificate (Debian ships one): proves the same failure
- * Supabase gives with Node's default trust store ("self-signed certificate in certificate chain") and each way out of it.
+ * Real TLS handshakes against the test server's own self-signed certificate (Debian ships one): proves that
+ * Node's default trust store rejects it, and each way out of that.
  * Skipped when the server has no TLS.
  */
 const url = new URL(process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DATABASE_URL);
@@ -37,7 +37,7 @@ async function ping(env: Record<string, string | undefined>): Promise<unknown> {
 }
 
 describe("TLS against a server with a self-signed certificate", () => {
-  it("strict verification fails (non-Supabase host: never silently downgraded)", async () => {
+  it("strict verification fails (never silently downgraded)", async () => {
     if (!cert) return;
     const err = (await ping({ DATABASE_SSL: undefined, DATABASE_SSL_CA: undefined }).catch((e: Error) => e)) as Error & { cause?: Error };
     expect((err.cause ?? err).message).toMatch(/self[- ]signed|unable to verify|certificate/i);
