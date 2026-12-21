@@ -89,7 +89,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const slug = (await (await ctx.request.get(`${BASE}/api/admin/posts/${id}`)).json())?.data?.slug;
   let pub = 0; for (let i = 0; i < 8 && pub !== 200; i++) { pub = (await ctx.request.get(`${BASE}/engineering/${slug}`)).status(); if (pub !== 200) await sleep(1500); } ok("published post is live on the public site", pub === 200, String(pub));
   for (const p of ["/admin/media", "/admin/users", "/admin/comments", "/admin/subscribers", "/admin/newsletters", "/admin/api-keys", "/admin/settings"]) { await page.goto(`${BASE}${p}`, { waitUntil: "networkidle" }); ok(`admin ${p} renders`, !(await page.locator("body").innerText()).match(/could not load|Not authori/i)); }
-  await page.goto(`${BASE}/admin/settings`, { waitUntil: "networkidle" }); const body = await page.locator("main").innerText(); ok("settings shows vercel-blob + locked data API", /vercel-blob/i.test(body) && /locked/i.test(body), body.slice(0, 300));
+  await page.goto(`${BASE}/admin/settings`, { waitUntil: "networkidle" }); const body = await page.locator("main").innerText(); ok("settings shows a working database + vercel-blob", /Operational/i.test(body) && /vercel-blob/i.test(body), body.slice(0, 300));
   if (id) await ctx.request.delete(`${BASE}/api/admin/posts/${id}`, { headers: { origin: BASE } });
   ok("admin: no console/5xx errors", errors.length === 0, errors.join(" | "));
   await ctx.close();
