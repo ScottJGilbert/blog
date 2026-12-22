@@ -285,10 +285,9 @@ describe("email document wrapper", () => {
     expect(checkWellFormed(html)).toEqual([]);
   });
 
-  it("puts the banner above the column and centers the footer", () => {
+  it("puts the banner at the top of the column, as wide as the content, and centers the footer", () => {
     const html = wrapEmailHtml("<p>hi</p>", { bannerHtml: "<b>site</b>", bannerColor: "red;x", footerHtml: "bye" });
-    expect(html.indexOf("<b>site</b>")).toBeLessThan(html.indexOf(`width="600"`));
-    expect(html).toContain('bgcolor="#0f4a33"');
+    expect(html).toMatch(/max-width:600px[^>]*><tr><td [^>]*bgcolor="#0f4a33"[^>]*><b>site<\/b><\/td><\/tr><tr><td [^>]*><p>hi/);
     expect(html).toMatch(/text-align:center;[^>]*>bye/);
     expect(checkWellFormed(html)).toEqual([]);
   });

@@ -19,7 +19,7 @@ export interface EmailDocumentOptions {
    * Raw HTML appended below the content (unsubscribe links, address…). NOT escaped: pass trusted markup only.
    */
   footerHtml?: string;
-  /** Raw HTML of a colored band across the top. NOT escaped: pass trusted markup only. */
+  /** Raw HTML of a colored band across the top of the column. NOT escaped: pass trusted markup only. */
   bannerHtml?: string;
   /** Background of the band (default `#0f4a33`, the site's green). */
   bannerColor?: string;
@@ -48,11 +48,11 @@ export function wrapEmailHtml(fragment: string, opts: EmailDocumentOptions = {})
     `<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>${escapeHtml(opts.title ?? "")}</title><style>${STYLE}</style></head>` +
     `<body style="margin:0;padding:0;background-color:${bg};-webkit-text-size-adjust:100%">${preheader}` +
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;background-color:${bg}">` +
+    `<tr><td align="center" style="padding:${opts.bannerHtml ? "0" : "12px"} 0 12px">` +
+    `<table role="presentation" width="${width}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${width}px;table-layout:fixed;background-color:#ffffff">` +
     (opts.bannerHtml
       ? `<tr><td align="center" bgcolor="${band}" style="padding:22px ${EMAIL_GUTTER_PX}px;background-color:${band};font-family:${EMAIL.font};text-align:center">${opts.bannerHtml}</td></tr>`
       : "") +
-    `<tr><td align="center" style="padding:${opts.bannerHtml ? "0" : "12px"} 0 12px">` +
-    `<table role="presentation" width="${width}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${width}px;table-layout:fixed;background-color:#ffffff">` +
     `<tr><td style="padding:20px ${EMAIL_GUTTER_PX}px;font-family:${EMAIL.font};font-size:16px;line-height:1.6;word-wrap:break-word;overflow-wrap:break-word;color:#1f2a37">${fragment}</td></tr>` +
     (opts.footerHtml
       ? `<tr><td style="padding:12px ${EMAIL_GUTTER_PX}px 20px;text-align:center;font-family:${EMAIL.font};word-wrap:break-word;font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb">${opts.footerHtml}</td></tr>`
