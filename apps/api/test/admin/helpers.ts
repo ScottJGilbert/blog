@@ -1,4 +1,4 @@
-import { eq, post, subscriber, user, comment, commentReport, newsletter } from "@blog/db";
+import { eq, post, user, comment, commentReport, newsletter } from "@blog/db";
 import { randomUUID } from "node:crypto";
 import { signUpAndSignIn, createUser, anonAgent, type TestApp, type TestAgent } from "../helpers";
 
@@ -91,14 +91,6 @@ export async function insertComment(t: TestApp, postId: string, authorId: string
 
 export async function insertReport(t: TestApp, commentId: string, reporterId: string, reason = "spam spam") {
   const [row] = await t.db.insert(commentReport).values({ commentId, reporterId, reason }).returning();
-  return row!;
-}
-
-export async function insertSubscriber(t: TestApp, o: Partial<typeof subscriber.$inferInsert> & { email: string }) {
-  const [row] = await t.db
-    .insert(subscriber)
-    .values({ unsubscribeToken: randomUUID().replaceAll("-", ""), status: "confirmed", ...o })
-    .returning();
   return row!;
 }
 

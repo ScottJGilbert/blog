@@ -104,12 +104,8 @@ export function createApiClient(options: ApiClientOptions) {
         http.data("GET", `/admin/newsletters/${enc(id)}/stats`, S.NewsletterStatsSchema, { init }),
     },
 
-    subscribers: {
-      list: (query: S.ListSubscribersQueryInput = {}, init?: Init) =>
-        http.page("/admin/subscribers", S.SubscriberSchema, { query, init }),
-      remove: (id: string, init?: Init) => http.void("DELETE", `/admin/subscribers/${enc(id)}`, { init }),
-      sync: (init?: Init) => http.data("POST", "/admin/subscribers/sync", S.SubscriberSyncResultSchema, { init }),
-    },
+    /** Subscribers live in listmonk: this is the head count and the link to manage them there. */
+    audience: (init?: Init) => http.data("GET", "/admin/subscribers", S.AudienceSchema, { init }),
 
     apiKeys: {
       list: (init?: Init) =>
@@ -178,20 +174,11 @@ export function createApiClient(options: ApiClientOptions) {
       http.void("POST", `/comments/${enc(id)}/report`, { body: input, init }),
 
     // ----- newsletter -----------------------------------------------------------------------------------------------
-    newsletter: {
-      /** Always resolves (202) — no account enumeration. */
-      subscribe: (input: S.SubscribeInputInput, init?: Init) => http.void("POST", "/newsletter/subscribe", { body: input, init }),
-      confirm: (token: string, init?: Init) =>
-        http.data("POST", "/newsletter/confirm", S.ConfirmSubscriptionResultSchema, { body: { token }, init }),
-      unsubscribe: (token: string, init?: Init) =>
-        http.data("POST", "/newsletter/unsubscribe", S.UnsubscribeResultSchema, { body: { token }, init }),
-    },
     /** Signed-in user's own subscription. */
     subscription: {
-      get: (init?: Init) => http.data("GET", "/me/subscription", S.SubscriptionSchema.nullable(), { init }),
+      get: (init?: Init) => http.data("GET", "/me/subscription", S.SubscriptionSchema, { init }),
       set: (subscribed: boolean, init?: Init) =>
-        http.data("PUT", "/me/subscription", S.SubscriptionSchema.nullable(), { body: { subscribed }, init }),
-      remove: (init?: Init) => http.void("DELETE", "/me/subscription", { init }),
+        http.data("PUT", "/me/subscription", S.SubscriptionSchema, { body: { subscribed }, init }),
     },
 
     admin,

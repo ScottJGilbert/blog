@@ -47,8 +47,6 @@ const ROUTES: Route[] = [
   ["post", `/newsletters/${id}/unschedule`],
   ["get", `/newsletters/${id}/stats`],
   ["get", "/subscribers"],
-  ["delete", `/subscribers/${id}`],
-  ["post", "/subscribers/sync"],
   ["get", "/api-keys"],
   ["post", "/api-keys"],
   ["delete", `/api-keys/${id}`],

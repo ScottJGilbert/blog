@@ -1,12 +1,14 @@
-import { comment, commentReport, count, desc, eq, exists, isNull, and, post, sql, subscriber, user } from "@blog/db";
+import { comment, commentReport, count, desc, eq, exists, isNull, and, post, sql, user } from "@blog/db";
 import type { Stats, SystemInfo } from "@blog/shared";
 import type { Deps } from "../../deps";
+import { createSubscriptionsService } from "../newsletter/subscriptions";
 
 export function createAdminStatsService(deps: Deps) {
   const { db } = deps;
+  const subscriptions = createSubscriptionsService(deps);
   return {
     async stats(): Promise<Stats> {
-      const [postRows, [commentTotal], [reported], [userTotal], [admins], [confirmed], [pending], recentPosts, recentComments] = await Promise.all([
+      const [postRows, [commentTotal], [reported], [userTotal], [admins], subscribers, recentPosts, recentComments] = await Promise.all([
         db.select({ status: post.status, n: count() }).from(post).groupBy(post.status),
         db.select({ n: count() }).from(comment),
         db
@@ -15,8 +17,7 @@ export function createAdminStatsService(deps: Deps) {
           .where(exists(db.select({ one: sql`1` }).from(commentReport).where(and(eq(commentReport.commentId, comment.id), isNull(commentReport.resolvedAt))))),
         db.select({ n: count() }).from(user),
         db.select({ n: count() }).from(user).where(eq(user.role, "admin")),
-        db.select({ n: count() }).from(subscriber).where(eq(subscriber.status, "confirmed")),
-        db.select({ n: count() }).from(subscriber).where(eq(subscriber.status, "pending")),
+        subscriptions.count(),
         db
           .select({ id: post.id, slug: post.slug, title: post.title, section: post.section, status: post.status, updatedAt: post.updatedAt })
           .from(post)
@@ -43,7 +44,7 @@ export function createAdminStatsService(deps: Deps) {
         posts: { published: byStatus("published"), draft: byStatus("draft"), scheduled: byStatus("scheduled") },
         comments: { total: commentTotal?.n ?? 0, reported: reported?.n ?? 0 },
         users: { total: userTotal?.n ?? 0, admins: admins?.n ?? 0 },
-        subscribers: { confirmed: confirmed?.n ?? 0, pending: pending?.n ?? 0 },
+        subscribers: { total: subscribers },
         recentPosts: recentPosts.map((p) => ({ ...p, updatedAt: p.updatedAt.toISOString() })),
         recentComments: recentComments.map((c) => ({
           id: c.id,
@@ -71,7 +72,12 @@ export function createAdminStatsService(deps: Deps) {
         mailer: deps.mailer.driver,
         storage: deps.storage.driver,
         embeddings: { enabled: deps.embeddings.enabled, model: deps.embeddings.model },
-        newsletter: { provider, configured: provider !== "noop" },
+        newsletter: {
+          provider,
+          configured: provider !== "noop",
+          postalAddress: Boolean(deps.config.newsletterPostalAddress),
+          bounceWebhook: Boolean(deps.config.resendWebhookSecret),
+        },
         version: deps.config.version,
       };
     },

@@ -1,4 +1,4 @@
-import { account, comment, eq, or, session, sql, subscriber, user, verification, type Database } from "@blog/db";
+import { account, comment, eq, session, sql, user, verification, type Database } from "@blog/db";
 import { UpdateMeInputSchema, type Me } from "@blog/shared";
 import { Router } from "express";
 import { badRequest, forbidden, notFound } from "../errors";
@@ -6,17 +6,7 @@ import type { Deps } from "../deps";
 import { sanitizeDisplayName } from "../lib/text";
 import { parseBody } from "../lib/validate";
 import { requireUser } from "../middleware/auth";
-import { createSubscribersService } from "../services/subscribers";
-
-/** Subscription status of a signed-in user (matched by user id or by account email). */
-export async function getSubscriptionStatus(db: Database, u: { id: string; email: string }): Promise<{ status: "pending" | "confirmed" | "unsubscribed" } | null> {
-  const [row] = await db
-    .select({ status: subscriber.status })
-    .from(subscriber)
-    .where(or(eq(subscriber.userId, u.id), eq(subscriber.email, u.email.toLowerCase())))
-    .limit(1);
-  return row ? { status: row.status } : null;
-}
+import { createSubscriptionsService } from "../services/newsletter/subscriptions";
 
 export async function loadMe(db: Database, userId: string): Promise<Me> {
   const [row] = await db.select().from(user).where(eq(user.id, userId)).limit(1);
@@ -28,7 +18,6 @@ export async function loadMe(db: Database, userId: string): Promise<Me> {
     image: row.image,
     role: row.role,
     emailVerified: row.emailVerified,
-    subscription: await getSubscriptionStatus(db, row),
   };
 }
 
@@ -63,11 +52,12 @@ export function meRouter(deps: Deps): Router {
     const me = req.user!;
     if (me.role === "admin") throw forbidden("Administrators cannot delete their own account; ask another administrator to demote you first.");
 
-    await createSubscribersService(deps).deleteForUser(me);
+    // First: listmonk may be down, and then nothing has been deleted yet and the reader can simply try again.
+    // Only for a verified address: anybody can open an account with an address that is not theirs.
+    if (me.emailVerified) await createSubscriptionsService(deps).erase(me);
 
     await deps.db.transaction(async (tx) => {
       await tx.update(comment).set({ body: "[deleted]", status: "deleted", authorId: null, editedAt: null }).where(eq(comment.authorId, me.id));
-      await tx.delete(subscriber).where(or(eq(subscriber.userId, me.id), eq(subscriber.email, me.email.toLowerCase())));
       await tx.delete(session).where(eq(session.userId, me.id));
       await tx.delete(account).where(eq(account.userId, me.id));
       // Better Auth stores one-time tokens as identifier `reset-password:<token>` with the user id as value (verification links are

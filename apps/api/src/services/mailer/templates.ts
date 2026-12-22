@@ -60,16 +60,3 @@ export function resetPasswordEmail(i: { siteName: string; name: string; url: str
   };
   return { subject: `Reset your ${i.siteName} password`, html: layout(l), text: text(l) };
 }
-
-export function newsletterConfirmEmail(i: { siteName: string; url: string; unsubscribeUrl?: string }): Rendered {
-  const l: LayoutInput = {
-    siteName: i.siteName,
-    heading: "Confirm your subscription",
-    paragraphs: [`Please confirm that you would like to receive new posts from ${i.siteName} by email.`],
-    button: { label: "Yes, subscribe me", url: i.url },
-    footer: i.unsubscribeUrl
-      ? `Not you? Ignore this message and you will not be subscribed, or unsubscribe here: ${i.unsubscribeUrl}`
-      : "If you did not ask for this, ignore this message and you will not be subscribed.",
-  };
-  return { subject: `Confirm your subscription to ${i.siteName}`, html: layout(l), text: text(l) };
-}

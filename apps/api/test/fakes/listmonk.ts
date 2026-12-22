@@ -1,6 +1,6 @@
 /**
  * A fake listmonk HTTP server (real sockets, ephemeral port) implementing the subset of the API the app uses:
- * lists, subscribers (create/lookup/update/blocklist/delete), templates and campaigns (create/get/status/test).
+ * lists, subscribers (create/search/list membership/delete), bounces, templates and campaigns (create/get/status/test).
  * Mirrors listmonk's behaviours that matter: `{ data }` envelopes, 409 for an existing e-mail, 403 for bad credentials,
  * test sends only to existing subscribers.
  *
@@ -61,6 +61,8 @@ export interface FakeListmonk {
   templates: Array<{ id: number; name: string; type: string; body: string }>;
   campaigns: FakeCampaign[];
   tests: Array<{ campaignId: number; subscribers: string[]; body: any }>;
+  /** bodies posted to /webhooks/bounce */
+  bounces: Array<{ email: string; type: string; source: string; created_at: string }>;
   /** the next `times` requests matching "METHOD /path" (e.g. "POST /api/campaigns") answer `status` (or drop the connection) */
   failNext(key: string, status: number, times?: number, opts?: { drop?: boolean }): void;
   /** requests whose "METHOD /path" starts with `prefix` */
@@ -101,6 +103,7 @@ export async function startFakeListmonk(options: FakeListmonkOptions = {}): Prom
     templates: [],
     campaigns: [],
     tests: [],
+    bounces: [],
   };
   const failures: Failure[] = [];
   let seq = { list: 0, sub: 0, tpl: 0, camp: 0 };
@@ -164,10 +167,11 @@ export async function startFakeListmonk(options: FakeListmonkOptions = {}): Prom
 
     // ----- subscribers
     if (key === "GET /api/subscribers") {
-      const q = query.query ?? "";
-      const em = /subscribers\.email\s*=\s*'((?:[^']|'')*)'/i.exec(q);
-      const wanted = em ? em[1]!.replace(/''/g, "'").toLowerCase() : null;
-      const results = state.subscribers.filter((s) => (wanted ? s.email.toLowerCase() === wanted : true));
+      // raw SQL needs `subscribers:sql_query`, a permission the blog must do without
+      if (query.query) return error(403, "Permission denied: subscribers:sql_query");
+      const search = new RegExp(query.search ?? "", "i"); // Postgres `~*` over name and e-mail
+      const inList = (s: FakeSubscriber) => !query.list_id || s.lists.some((l) => l.id === Number(query.list_id) && (!query.subscription_status || l.subscription_status === query.subscription_status));
+      const results = state.subscribers.filter((s) => (search.test(s.email) || search.test(s.name)) && inList(s));
       return data({ results, total: results.length, per_page: 5, page: 1 });
     }
     if (key === "POST /api/subscribers") {
@@ -185,12 +189,26 @@ export async function startFakeListmonk(options: FakeListmonkOptions = {}): Prom
       state.subscribers.push(sub);
       return data(sub);
     }
-    if ((g = m(/^\/api\/subscribers\/(\d+)\/blocklist$/)) && req.method === "PUT") {
-      const sub = state.subscribers.find((s) => s.id === Number(g![1]));
-      if (!sub) return error(404, "Subscriber not found.");
-      sub.status = "blocklisted";
-      sub.lists = sub.lists.map((l) => ({ ...l, subscription_status: "unsubscribed" }));
+    if (key === "PUT /api/subscribers/lists") {
+      const subs = state.subscribers.filter((s) => (body?.ids as number[]).includes(s.id));
+      for (const s of subs) {
+        for (const id of body.target_list_ids as number[]) {
+          const membership = s.lists.find((l) => l.id === id);
+          if (body.action === "add") {
+            const status = body.status || membership?.subscription_status || "unconfirmed";
+            s.lists = [...s.lists.filter((l) => l !== membership), { ...listRef(id), subscription_status: status }];
+          } else if (body.action === "remove") s.lists = s.lists.filter((l) => l !== membership);
+          else if (body.action === "unsubscribe") {
+            if (membership) membership.subscription_status = "unsubscribed";
+          } else return error(400, "invalid action");
+        }
+      }
       return data(true);
+    }
+    if (key === "POST /webhooks/bounce") {
+      if (!["hard", "soft", "complaint"].includes(body?.type) || !String(body?.email).includes("@")) return error(400, "invalid fields");
+      state.bounces.push(body);
+      return data(true); // unknown addresses are accepted and ignored
     }
     if ((g = m(/^\/api\/subscribers\/(\d+)$/))) {
       const sub = state.subscribers.find((s) => s.id === Number(g![1]));
@@ -200,7 +218,8 @@ export async function startFakeListmonk(options: FakeListmonkOptions = {}): Prom
         sub.name = String(body?.name ?? sub.name);
         sub.status = body?.status === "blocklisted" ? "blocklisted" : "enabled";
         sub.attribs = body?.attribs ?? sub.attribs;
-        sub.lists = ((body?.lists as number[]) ?? []).map(listRef);
+        // listmonk never turns an existing "unsubscribed" back into "confirmed" here
+        sub.lists = ((body?.lists as number[]) ?? []).map((id) => sub.lists.find((l) => l.id === id && l.subscription_status === "unsubscribed") ?? listRef(id));
         return data(sub);
       }
       if (req.method === "DELETE") {
@@ -247,8 +266,13 @@ export async function startFakeListmonk(options: FakeListmonkOptions = {}): Prom
     if ((g = m(/^\/api\/campaigns\/(\d+)\/test$/)) && req.method === "POST") {
       const emails = ((body?.subscribers as string[]) ?? []).map((e) => e.toLowerCase());
       const known = emails.filter((e) => state.subscribers.some((s) => s.email === e));
+      if (!state.campaigns.some((x) => x.id === Number(g![1]))) return error(400, "invalid ID");
       if (known.length === 0) return error(400, "No known subscribers to test with.");
       state.tests.push({ campaignId: Number(g[1]), subscribers: known, body });
+      return data(true);
+    }
+    if ((g = m(/^\/api\/campaigns\/(\d+)$/)) && req.method === "DELETE") {
+      state.campaigns = state.campaigns.filter((x) => x.id !== Number(g![1]));
       return data(true);
     }
     if ((g = m(/^\/api\/campaigns\/(\d+)$/)) && req.method === "GET") {
@@ -281,6 +305,7 @@ export async function startFakeListmonk(options: FakeListmonkOptions = {}): Prom
       state.templates.length = 0;
       state.campaigns.length = 0;
       state.tests.length = 0;
+      state.bounces.length = 0;
       failures.length = 0;
       seq = { list: 0, sub: 0, tpl: 0, camp: 0 };
     },

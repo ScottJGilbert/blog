@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   account, apiKey, comment, commentReport, EMBEDDING_DIMENSIONS, media, newsletter, post, postEmbedding, postTag,
-  session, subscriber, tag, user,
+  session, tag, user,
 } from "../src/schema/index";
 import { createTestDb, type TestDb } from "../src/testing";
 import { insertPost, insertUser, lexical, pgErrorCode } from "./helpers";
@@ -157,14 +157,7 @@ describe("comments", () => {
   });
 });
 
-describe("newsletter, subscribers, media, api keys", () => {
-  it("keeps subscriber emails lowercase and tokens unique", async () => {
-    await t.db.insert(subscriber).values({ email: "a@example.com", unsubscribeToken: "u1", confirmToken: "c1" });
-    expect(await pgErrorCode(t.db.insert(subscriber).values({ email: "A@Example.com", unsubscribeToken: "u2" }))).toBe(CHECK);
-    expect(await pgErrorCode(t.db.insert(subscriber).values({ email: "a@example.com", unsubscribeToken: "u3" }))).toBe(UNIQUE);
-    expect(await pgErrorCode(t.db.insert(subscriber).values({ email: "b@example.com", unsubscribeToken: "u1" }))).toBe(UNIQUE);
-  });
-
+describe("newsletter, media, api keys", () => {
   it("newsletters require scheduled_for when scheduled; post deletion keeps the newsletter", async () => {
     const u = await insertUser(t.db);
     const p = await insertPost(t.db, u.id);
