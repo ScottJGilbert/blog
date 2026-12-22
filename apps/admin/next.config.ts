@@ -67,8 +67,26 @@ const nextConfig: NextConfig = {
       enforce: "pre",
       use: [{ loader: path.join(process.cwd(), "build-tools/strip-remote-css-imports.cjs") }],
     });
+    config.module.rules.push(
+      {
+        // The package loads the views of images, equations and dates on first insert. Bundle them with the editor instead: a
+        // failed download at that moment (a tab left open across a deployment, a network blip) took the whole editor down.
+        include: /lexical-blog-editor[\\/]build[\\/]nodes[\\/].*\.js$/,
+        parser: { dynamicImportMode: "eager" },
+      },
+      {
+        // The package expects image imports to be URLs (Next's own loader yields objects, see `disableStaticImages`).
+        test: /\.(png|jpe?g|gif|webp|avif|svg)$/i,
+        include: /lexical-blog-editor[\\/]build[\\/]/,
+        issuer: { not: /\.css$/ },
+        type: "asset/resource",
+        generator: { filename: "static/media/[name].[hash:8][ext]" },
+      },
+    );
     return config;
   },
+  // Image files imported from JS are plain URLs, not `next/image` objects; only the editor package imports any.
+  images: { disableStaticImages: true },
   async rewrites() {
     if (!proxyApi) return [];
     return [
