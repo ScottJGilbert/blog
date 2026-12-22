@@ -407,7 +407,7 @@ describe("rate limiting details", () => {
 describe("newsletter templating", () => {
   it("go-template delimiters in subject / preheader / content are defused; only the two listmonk tags survive", () => {
     const html = renderNewsletterHtml(
-      { siteUrl: "http://localhost:3000", siteName: "Site {{ .Name }}" },
+      { siteUrl: "http://localhost:3000", siteDomain: "Site {{ .Name }}" },
       { subject: "Hi {{ .Subscriber.Email }}", preheader: "{{ Date }}", content: doc("{{ evil }}") },
     );
     const tags = html.match(/\{\{/g) ?? [];

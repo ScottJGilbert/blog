@@ -44,6 +44,7 @@ export const stressTest = doc(
   h("h2", "Embeds"),
   youtube("dQw4w9WgXcQ"),
   tweet("20"),
-  figma("AbCdEfGhIjKlMnOpQrStUv"),
+  tweet("1628832338187636740"),
+  figma("nrPSsILSYjesyc5UHjYYa4"),
   layout("1fr 1fr", [youtube("dQw4w9WgXcQ")], [p(t("A video in a column."))]),
 );

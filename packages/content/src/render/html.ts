@@ -50,6 +50,7 @@ import type {
   ContentIssue,
   ContentNode,
   DateTimeNode,
+  EmbedPreview,
   EquationNode,
   FigmaNode,
   HeadingNode,
@@ -663,7 +664,7 @@ class Renderer {
     );
   }
 
-  private embedLink(href: string, label: string, card: { kind: string; thumb?: { src: string; width: number; height: number } }): string {
+  private embedLink(href: string, label: string, card: { kind: string; title?: string; thumb?: { src: string; width: number; height: number } }): string {
     if (this.email) return this.embedCard(href, label, card);
     const rel = this.web || this.rss ? ' rel="noopener noreferrer nofollow"' : "";
     const target = this.web ? ' target="_blank"' : "";
@@ -671,16 +672,68 @@ class Renderer {
     return `<p${this.cls(THEME.paragraph)}>${a}</p>`;
   }
 
+  private icon(name: "x" | "figma", alt: string, width: number, height: number): string {
+    const base = sanitizeUrl(this.opts.iconBase);
+    return base ? `<img src="${escapeAttr(base.href)}/${name}.png" alt="${alt}" width="${width}" height="${height}" style="${EMAIL.icon}">` : "";
+  }
+
+  private readonly tableAttrs = 'role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+
+  /** A post as X's own embed lays it out. (Its avatar, pictures and like count are not in what X gives out.) */
+  private postCard(href: string, post: Extract<EmbedPreview, { kind: "post" }>): string {
+    const url = escapeAttr(href);
+    const text = post.text
+      .map((part) => {
+        const inner = escapeText(part.text).replaceAll("\n", "<br>");
+        const link = part.href === undefined ? null : sanitizeUrl(part.href);
+        return link?.kind === "absolute" ? `<a href="${escapeAttr(link.href)}" style="${EMAIL.cardLink}">${inner}</a>` : inner;
+      })
+      .join("");
+    return (
+      `<table ${this.tableAttrs} style="${EMAIL.card}">` +
+      `<tr><td style="${EMAIL.cardHead}"><strong>${escapeText(post.author)}</strong><br><span style="${EMAIL.cardMuted}">${escapeText(post.handle)}</span></td>` +
+      `<td width="24" valign="top" style="${EMAIL.cardHead}">${this.icon("x", "X", 24, 24)}</td></tr>` +
+      `<tr><td colspan="2" style="${EMAIL.cardText}">${text}</td></tr>` +
+      `<tr><td colspan="2" style="${EMAIL.cardDate}">${escapeText(post.date)}</td></tr>` +
+      `<tr><td colspan="2" style="${EMAIL.cardAction}"><a href="${url}" style="${EMAIL.cardButton}">Read more on X</a></td></tr></table>`
+    );
+  }
+
+  /** A Figma file as Figma's own embed shows it: the canvas, and a bar with the logo, the name and a way in. */
+  private fileCard(href: string, file: Extract<EmbedPreview, { kind: "picture" }>): string {
+    const url = escapeAttr(href);
+    const width = this.room - 2;
+    const { image } = file;
+    const canvas = image
+      ? `<tr><td colspan="2" style="${EMAIL.canvas}"><a href="${url}"><img src="${escapeAttr(image.src)}" alt="${escapeAttr(file.title)}" width="${width}" height="${Math.round((width * image.height) / image.width)}" style="${EMAIL.embedThumb}"></a></td></tr>`
+      : "";
+    return (
+      `<table ${this.tableAttrs} style="${EMAIL.embed}">${canvas}` +
+      `<tr><td width="14" style="padding:12px 0 12px 14px">${this.icon("figma", "", 14, 21)}</td>` +
+      `<td style="${EMAIL.embedCell}"><strong>${escapeText(file.title)}</strong><br><a href="${url}" style="${EMAIL.embedLink}">Open in Figma</a></td></tr></table>`
+    );
+  }
+
+  /** The preview of an embed, if there is one that fits and its picture can be used. */
+  private preview<K extends EmbedPreview["kind"]>(kind: K, key: string): Extract<EmbedPreview, { kind: K }> | null {
+    const all = this.email ? this.opts.previews : undefined;
+    const p = all && Object.hasOwn(all, key) ? all[key] : undefined;
+    if (p?.kind !== kind) return null;
+    if (p.kind !== "picture" || !p.image) return p as Extract<EmbedPreview, { kind: K }>;
+    const src = this.url(p.image.src, { image: true });
+    return { ...p, image: src && p.image.width > 0 && p.image.height > 0 ? { ...p.image, src: src.href } : undefined } as Extract<EmbedPreview, { kind: K }>;
+  }
+
   /** Mail clients strip iframes: a bordered box that names what is embedded, with a still picture when there is one. */
-  private embedCard(href: string, label: string, { kind, thumb }: Parameters<Renderer["embedLink"]>[2]): string {
+  private embedCard(href: string, label: string, { kind, title, thumb }: Parameters<Renderer["embedLink"]>[2]): string {
     const url = escapeAttr(href);
     const width = this.room - 2; // the border
     const picture = thumb
-      ? `<tr><td style="${EMAIL.embedThumbCell}"><a href="${url}"><img src="${escapeAttr(thumb.src)}" alt="${escapeAttr(label)}" width="${width}" height="${Math.round((width * thumb.height) / thumb.width)}" style="${EMAIL.embedThumb}"></a></td></tr>`
+      ? `<tr><td style="${EMAIL.embedThumbCell}"><a href="${url}"><img src="${escapeAttr(thumb.src)}" alt="${escapeAttr(title ?? label)}" width="${width}" height="${Math.round((width * thumb.height) / thumb.width)}" style="${EMAIL.embedThumb}"></a></td></tr>`
       : "";
     return (
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${EMAIL.embed}">${picture}` +
-      `<tr><td style="${EMAIL.embedCell}"><span style="${EMAIL.embedLabel}">${escapeHtml(kind)}</span><br>` +
+      `<tr><td style="${EMAIL.embedCell}">${title ? `<strong>${escapeText(title)}</strong><br>` : ""}<span style="${EMAIL.embedLabel}">${escapeHtml(kind)}</span><br>` +
       `<a href="${url}" style="${EMAIL.embedLink}">${escapeHtml(label)}</a></td></tr></table>`
     );
   }
@@ -699,7 +752,12 @@ class Renderer {
         node,
       });
     }
-    return this.embedLink(youtubeWatchUrl(id), "Watch on YouTube", { kind: "Video", thumb: { src: youtubeThumbnailUrl(id), width: 480, height: 360 } });
+    const video = this.preview("picture", `youtube:${id}`);
+    return this.embedLink(youtubeWatchUrl(id), "Watch on YouTube", {
+      kind: video?.by ?? "Video",
+      title: video?.title,
+      thumb: video?.image ?? { src: youtubeThumbnailUrl(id), width: 480, height: 360 },
+    });
   }
 
   private figma(node: FigmaNode): string {
@@ -715,6 +773,8 @@ class Renderer {
         node,
       });
     }
+    const file = this.preview("picture", `figma:${id}`);
+    if (file) return this.fileCard(figmaFileUrl(id), file);
     return this.embedLink(figmaFileUrl(id), "View the Figma file", { kind: "Figma design" });
   }
 
@@ -730,6 +790,8 @@ class Renderer {
         node,
       });
     }
+    const post = this.preview("post", `tweet:${id}`);
+    if (post) return this.postCard(tweetUrl(id), post);
     return this.embedLink(tweetUrl(id), "View post on X", { kind: "Post on X" });
   }
 

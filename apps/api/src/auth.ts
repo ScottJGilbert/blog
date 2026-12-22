@@ -94,7 +94,7 @@ export function createAuth({ config, db, mailer, logger }: AuthDeps) {
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user: u, url }) =>
-        send(u.email, resetPasswordEmail({ siteName: config.siteName, name: u.name, url }), "reset-password"),
+        send(u.email, resetPasswordEmail({ siteUrl: config.siteUrl, siteDomain: config.siteDomain, name: u.name, url }), "reset-password"),
     },
 
     emailVerification: {
@@ -103,7 +103,7 @@ export function createAuth({ config, db, mailer, logger }: AuthDeps) {
       autoSignInAfterVerification: true,
       expiresIn: 60 * 60,
       sendVerificationEmail: async ({ user: u, url }) =>
-        send(u.email, verifyEmail({ siteName: config.siteName, name: u.name, url }), "verify-email"),
+        send(u.email, verifyEmail({ siteUrl: config.siteUrl, siteDomain: config.siteDomain, name: u.name, url }), "verify-email"),
       afterEmailVerification: async (u) => {
         if (isAdminEmail(u.email)) await db.update(user).set({ role: "admin" }).where(eq(user.id, u.id));
       },

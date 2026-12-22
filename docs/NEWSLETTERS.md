@@ -97,8 +97,8 @@ Protection append `?x-vercel-protection-bypass=<secret>` to the endpoint URL.
 
 Admin → Newsletters:
 
-1. **Create** a draft: blank (Lexical editor) or from a post (`postId`: subject you type, preheader = excerpt, body = cover + title + post + "read on
-   the website" link). The HTML snapshot (`@blog/content` *email* target, 600 px table layout, absolute URLs, footer with `{{ UnsubscribeURL }}`
+1. **Create** a draft: blank (Lexical editor) or from a post (`postId`: subject you type, preheader = excerpt, body = title + date, author and reading time + cover + post +
+   "Read online" link). The HTML snapshot (`@blog/content` *email* target, 600 px table layout, absolute URLs, footer with `{{ UnsubscribeURL }}`
    and `{{ MessageURL }}`) is regenerated on every save. Stray `{{` in your text is escaped so it cannot break listmonk's Go templates.
    Images uploaded in the composer are moved to media storage on save, as for posts (mail clients do not show embedded `data:` images).
 2. **Preview** (`POST /:id/preview`) – tags replaced by inert links.
@@ -132,7 +132,13 @@ newsletters; it is safe to call concurrently. On Vercel add to `vercel.json`:
 * Mail clients load images without signing in, so they must be public. Uploads in Vercel Blob are. Paths on the site itself (`/demo/…`, local
   uploads) are made absolute with `SITE_URL`: on a preview behind Deployment Protection they show in the admin preview but not in an inbox.
 * Images are sent in the format they were uploaded in. Outlook for Windows (the classic app) does not show WebP or AVIF; JPEG, PNG and GIF work everywhere.
-* Mail clients remove iframes. Videos, X posts and Figma files become a box with a link; videos also get YouTube's still picture.
+* Mail clients remove iframes, so embeds are redrawn to look like the real ones (`apps/api/src/services/newsletter/embeds.ts`). On save the API asks
+  the public oEmbed services of X, YouTube and Figma for the text, title and picture, and keeps them with the newsletter (`embeds` column), so the
+  preview, the test and the issue are the same. Pictures are stored in the media library as PNG/JPEG ("Email preview: …"); do not delete them after sending.
+  * X gives out the text, author and date, but no avatar, pictures or like count.
+  * Figma files must be viewable by anyone with the link.
+  * What cannot be fetched (deleted, private, service down) becomes a box with a link, and is tried again at the next preview, test or send.
+* The leaf, X, Figma and "opens in a new tab" pictures are PNG files in `apps/web/public/email`, so they too are missing in mail sent from a protected preview.
 
 ### Reviewing the design
 

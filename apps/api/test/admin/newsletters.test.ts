@@ -62,13 +62,20 @@ describe("CRUD", () => {
     expect(body).toContain("&#123;&#123;");
   });
 
-  it("fills a draft from a post: title, cover, body blocks, read-more link; preheader from excerpt", async () => {
+  it("fills a draft from a post: title, facts, cover, body blocks, read-more link; preheader from excerpt", async () => {
     const p = await insertPost(t, admin.user.id, { title: "Great Post", slug: "great-post", section: "personal", excerpt: "The excerpt", status: "published", publishedAt: new Date(), coverImageUrl: "/api/media/files/c.png", coverImageAlt: "cover" });
     const n = await create(admin, { subject: "Read this", postId: p.id, content: undefined });
     expect(n.postId).toBe(p.id);
     expect(n.preheader).toBe("The excerpt");
     expect(n.html).toContain("Great Post");
     expect(n.html).toContain("Seeded body text.");
+    // title, then date + author + reading time, then the cover
+    const [title, facts, cover] = n.content.root.children as any[];
+    expect(title.type).toBe("heading");
+    expect(facts.children[0].text).toMatch(new RegExp(`^\\w+ \\d+, \\d{4} · ${admin.user.name} · \\d+ min read$`));
+    expect(cover.type).toBe("image");
+    expect(n.html).toMatch(/Read online.*\/email\/open\.png/);
+    expect(n.html).toContain("blog.scottgilbert.dev");
     expect(n.html).toContain("http://localhost:3000/personal/great-post");
     expect(n.html).toContain("http://localhost:3000/api/media/files/c.png");
     expect(n.content.root.children.length).toBeGreaterThanOrEqual(4);
@@ -385,7 +392,7 @@ describe("images uploaded in the composer (data: URIs)", () => {
 
 describe("postal address", () => {
   it("is printed in the footer, escaped, one line per |", () => {
-    const html = renderNewsletterHtml({ siteUrl: "https://x.test", siteName: "S", newsletterPostalAddress: "PO Box 1 | Town & {{ Country }}" }, { subject: "s", content: doc("x") });
+    const html = renderNewsletterHtml({ siteUrl: "https://x.test", siteDomain: "S", newsletterPostalAddress: "PO Box 1 | Town & {{ Country }}" }, { subject: "s", content: doc("x") });
     expect(html).toContain("<br>PO Box 1<br>Town &amp; ");
     expect(html).not.toContain("{{ Country");
   });

@@ -1,3 +1,4 @@
+import type { EmbedPreviews } from "@blog/content";
 import { sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
@@ -26,6 +27,8 @@ export const newsletter = pgTable(
     preheader: text("preheader"),
     postId: uuid("post_id").references(() => post.id, { onDelete: "set null" }),
     content: jsonb("content").$type<LexicalJson>(),
+    /** What the embeds in `content` show in the email (texts, titles, stored stills), fetched once so that every render is the same. */
+    embeds: jsonb("embeds").$type<EmbedPreviews>(),
     /** Rendered snapshot (email target) taken at preview/send time. */
     html: text("html").notNull().default(""),
     status: newsletterStatus("status").notNull().default("draft"),

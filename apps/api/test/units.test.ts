@@ -141,7 +141,7 @@ describe("rate limiting", () => {
 describe("mailer", () => {
   it("memory mailer captures and finds links", async () => {
     const m = new MemoryMailer();
-    const r = verifyEmail({ siteName: "Site", name: "<b>Eve</b>", url: "https://x.test/api/auth/verify-email?token=abc&callbackURL=%2F" });
+    const r = verifyEmail({ siteUrl: "https://x.test", siteDomain: "Site", name: "<b>Eve</b>", url: "https://x.test/api/auth/verify-email?token=abc&callbackURL=%2F" });
     await m.send({ to: "Eve@X.test", ...r });
     expect(m.last("eve@x.test")?.subject).toContain("Site");
     expect(extractLinks(m.outbox[0]!)[0]).toBe("https://x.test/api/auth/verify-email?token=abc&callbackURL=%2F");
@@ -153,8 +153,8 @@ describe("mailer", () => {
 
   it("templates produce subject, html and text", () => {
     for (const r of [
-      resetPasswordEmail({ siteName: "S", name: "N", url: "https://x.test/r" }),
-      verifyEmail({ siteName: "S", name: "N", url: "https://x.test/v" }),
+      resetPasswordEmail({ siteUrl: "https://x.test", siteDomain: "S", name: "N", url: "https://x.test/r" }),
+      verifyEmail({ siteUrl: "https://x.test", siteDomain: "S", name: "N", url: "https://x.test/v" }),
     ]) {
       expect(r.subject).toBeTruthy();
       expect(r.html).toContain("https://x.test/");

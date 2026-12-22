@@ -47,6 +47,6 @@ export { markdownToContent } from "./markdown";
 
 export { slugify } from "./slug";
 export { escapeHtml } from "./escape";
-export { sanitizeUrl, isAllowedEmbedUrl } from "./url";
+export { sanitizeUrl, isAllowedEmbedUrl, isValidFigmaId, isValidTweetId, isValidYouTubeId } from "./url";
 export type { SafeUrl, SanitizeUrlOptions } from "./url";
 export { sanitizeStyle } from "./css";

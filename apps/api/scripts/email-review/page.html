@@ -45,6 +45,7 @@ aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-h
 #list small{display:block;margin-top:2px;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
 #list p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 #list button{font-size:14px;padding:0 10px}
+#old{padding:12px 16px;max-height:40%;overflow:auto;border-top:1px solid var(--line);font-size:14px}#old summary{cursor:pointer;min-height:28px}#old ul{padding-left:18px;overflow-wrap:anywhere}
 .empty{padding:16px;color:var(--soft);margin:0}
 #more{display:none}
 @media(max-width:860px){
@@ -52,7 +53,7 @@ aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-h
   aside{border-left:0;border-top:1px solid var(--line);max-height:55dvh}
   .top{grid-template-columns:1fr auto auto;align-items:center;padding:8px 12px}
   #more{display:block}#whole{grid-column:1/-1;display:none}
-  aside:not(.open) #list,aside:not(.open) .empty,aside:not(.open) #manual{display:none}
+  aside:not(.open) #list,aside:not(.open) #old,aside:not(.open) .empty,aside:not(.open) #manual{display:none}
   aside.open #whole{display:block}
   header p{display:none}header{padding:8px 12px}
   .row{flex-wrap:nowrap;overflow-x:auto;padding:3px;margin:3px -3px 0}.row>*{flex:none}
@@ -94,11 +95,13 @@ aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-h
     </div>
     <p class="empty" id="empty">No comments yet. They stay in this browser until you delete them.</p>
     <ol id="list"></ol>
+    <details id="old"><summary></summary><ul></ul><button id="forget">Delete these</button></details>
   </aside>
 </main>
 <script>
 {
   const EMAILS = /*EMAILS*/[];
+  const ROUND = "/*ROUND*/"; // changes whenever an email does
   const WIDTHS = [[320, "Small phone 320"], [390, "Phone 390"], [768, "Tablet 768"], [1100, "Desktop 1100"]];
   const LOOKS = [["light", "Light"], ["dark", "Dark"], ["inverted", "Dark, forced"]];
   const KEY = "email-review-1";
@@ -107,8 +110,10 @@ aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-h
   const frame = $("mail");
   const known = (id) => EMAILS.some((e) => e.id === id);
 
-  let s = { comments: [], draft: null, view: {} };
+  let s = { comments: [], earlier: [], draft: null, view: {} };
   try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+  // comments on emails that have changed since: kept to read, out of the way of the new round
+  if (s.round !== ROUND) { s.earlier = [...s.earlier, ...s.comments]; s.comments = []; s.draft = null; s.round = ROUND; }
   const v = Object.assign({ email: EMAILS[0].id, width: 390, look: "light", images: true, commenting: true }, s.view);
   if (known(location.hash.slice(1))) v.email = location.hash.slice(1);
   if (!known(v.email)) v.email = EMAILS[0].id;
@@ -169,6 +174,9 @@ aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-h
     $("list").innerHTML = s.comments.map((c, i) => `<li><span class="n">${i + 1}</span><b>${esc(nameOf(c.email))}</b>
       <small>${c.width}px, ${esc(lookOf(c.look))}. ${c.selector ? `&lt;${esc(c.tag)}&gt; ${esc(c.text)}` : "Whole email"}</small><p>${esc(c.comment)}</p>
       <div class="acts"><button data-do="show" data-id="${c.id}">Show</button><button data-do="edit" data-id="${c.id}">Edit</button><button data-do="delete" data-id="${c.id}">Delete</button></div></li>`).join("");
+    $("old").hidden = !s.earlier.length;
+    $("old").querySelector("summary").textContent = `Earlier round (${s.earlier.length})`;
+    $("old").querySelector("ul").innerHTML = s.earlier.map((c) => `<li><b>${esc(nameOf(c.email))}</b>: ${esc(c.comment)}</li>`).join("");
     layout();
     save();
   }
@@ -226,6 +234,7 @@ aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-h
     };
     if (loaded === c.email) { goTo(c); setTimeout(act, 80); } else { pending = act; goTo(c); }
   };
+  $("forget").onclick = () => { s.earlier = []; draw(); };
   $("whole").onclick = () => { s.draft = { ...context(), selector: null }; $("stage").scrollTop = 0; openForm(); };
   $("images").onclick = () => { v.images = !v.images; draw(); };
   $("mode").onclick = () => { v.commenting = !v.commenting; closeForm(); draw(); };

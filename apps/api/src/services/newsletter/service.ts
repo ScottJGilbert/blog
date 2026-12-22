@@ -1,5 +1,5 @@
-import { and, count, desc, eq, inArray, lte, newsletter, post, sql, type DbOrTx } from "@blog/db";
-import { isContentEmpty } from "@blog/content";
+import { and, count, desc, eq, inArray, lte, newsletter, post, sql, user, type DbOrTx } from "@blog/db";
+import { isContentEmpty, type EmbedPreviews } from "@blog/content";
 import type {
   CreateNewsletterInput,
   LexicalContent,
@@ -16,6 +16,7 @@ import { audit } from "../../lib/audit";
 import { defuseTemplateTags } from "../../lib/text";
 import { iso } from "../admin/common";
 import { createMediaService } from "../media";
+import { createEmbedLoader } from "./embeds";
 import { ListmonkError } from "./listmonk";
 import { assertValidContent, contentFromPost, previewHtml, renderNewsletterHtml } from "./render";
 
@@ -63,6 +64,7 @@ export interface DueResult {
 export function createNewsletterService(deps: Deps) {
   const { db } = deps;
   const media = createMediaService(deps);
+  const embedLoader = createEmbedLoader(deps, media);
   const provider = () => deps.newsletter;
   const isNoop = () => (provider().kind ?? "noop") === "noop";
 
@@ -72,8 +74,31 @@ export function createNewsletterService(deps: Deps) {
     return row;
   }
 
-  const render = (r: { subject: string; preheader: string | null; content: unknown }): string =>
-    r.content ? renderNewsletterHtml(deps.config, { subject: r.subject, preheader: r.preheader, content: r.content }) : "";
+  async function findPost(id: string) {
+    const [p] = await db
+      .select({
+        id: post.id,
+        title: post.title,
+        slug: post.slug,
+        section: post.section,
+        content: post.content,
+        excerpt: post.excerpt,
+        coverImageUrl: post.coverImageUrl,
+        coverImageAlt: post.coverImageAlt,
+        publishedAt: post.publishedAt,
+        readingMinutes: post.readingMinutes,
+        authorName: user.name,
+      })
+      .from(post)
+      .leftJoin(user, eq(post.authorId, user.id))
+      .where(eq(post.id, id))
+      .limit(1);
+    if (!p) throw notFound("Post not found");
+    return p;
+  }
+
+  const render = (r: { subject: string; preheader: string | null; content: unknown; embeds: EmbedPreviews | null }): string =>
+    r.content ? renderNewsletterHtml(deps.config, { subject: r.subject, preheader: r.preheader, content: r.content, embeds: r.embeds }) : "";
 
   const campaignName = (r: Row) => `${r.subject} (${deps.now().toISOString().slice(0, 10)})`.slice(0, 200);
 
@@ -83,7 +108,7 @@ export function createNewsletterService(deps: Deps) {
    * Never throws for provider failures.
    */
   async function deliver(claimed: Row): Promise<{ row: Row; warning: string | null }> {
-    const html = render(claimed);
+    const html = render(await withEmbeds(claimed));
     const prov = provider();
     let campaignId = claimed.listmonkCampaignId;
     try {
@@ -129,20 +154,46 @@ export function createNewsletterService(deps: Deps) {
   }
 
   /**
-   * Run a save in a transaction with the editor's embedded `data:` images moved to storage first: mail clients do not show
-   * `data:` images, so the renderer drops them. The stored files are removed again when the save fails.
+   * Run a save in a transaction with everything a mail client could not load itself prepared first: the editor's embedded
+   * `data:` images move to storage, and the embeds get their previews. The stored files are removed again when the save fails.
    */
-  async function withStoredImages<T>(content: unknown, actor: Actor, save: (tx: DbOrTx, content: unknown) => Promise<T>): Promise<T> {
-    const ext = await media.externalizeDataImages(content);
+  async function withStoredImages<T>(
+    draft: { content: unknown; embeds: EmbedPreviews | null },
+    actor: Actor,
+    save: (tx: DbOrTx, ready: { content: unknown; embeds: EmbedPreviews }) => Promise<T>,
+  ): Promise<T> {
+    const ext = await media.externalizeDataImages(draft.content);
+    const { embeds, files } = await embedLoader.previews(ext.content, draft.embeds);
+    const stored = [...ext.files, ...files];
     try {
       return await db.transaction(async (tx) => {
-        const result = await save(tx, ext.content);
-        await media.insertMediaRows(tx, ext.files, actor.id);
+        const result = await save(tx, { content: ext.content, embeds });
+        await media.insertMediaRows(tx, stored, actor.id);
         return result;
       });
     } catch (err) {
-      await media.discard(ext.files);
+      await media.discard(stored);
       throw err;
+    }
+  }
+
+  /** Fetch previews the last save could not get (or that predate them), so that preview, test and issue look the same. Never throws. */
+  async function withEmbeds(row: Row): Promise<Row> {
+    let files: Awaited<ReturnType<typeof embedLoader.previews>>["files"] = [];
+    try {
+      const res = await embedLoader.previews(row.content, row.embeds);
+      if (!res.changed) return row;
+      files = res.files;
+      await db.transaction(async (tx) => {
+        // `updatedAt` stays: nobody edited the newsletter
+        await tx.update(newsletter).set({ embeds: res.embeds, updatedAt: row.updatedAt }).where(eq(newsletter.id, row.id));
+        await media.insertMediaRows(tx, files, row.createdBy);
+      });
+      return { ...row, embeds: res.embeds };
+    } catch (err) {
+      await media.discard(files);
+      deps.logger.warn({ newsletterId: row.id, err: err instanceof Error ? err.message : String(err) }, "embed previews could not be stored");
+      return row;
     }
   }
 
@@ -181,18 +232,13 @@ export function createNewsletterService(deps: Deps) {
       let preheader = input.preheader ?? null;
       let postId: string | null = input.postId ?? null;
       if (postId) {
-        const [p] = await db
-          .select({ id: post.id, title: post.title, slug: post.slug, section: post.section, content: post.content, excerpt: post.excerpt, coverImageUrl: post.coverImageUrl, coverImageAlt: post.coverImageAlt })
-          .from(post)
-          .where(eq(post.id, postId))
-          .limit(1);
-        if (!p) throw notFound("Post not found");
+        const p = await findPost(postId);
         if (!content) content = contentFromPost(p, deps.config.siteUrl);
         if (input.preheader === undefined) preheader = p.excerpt.trim() || null;
         postId = p.id;
       }
       if (content) assertValidContent(content);
-      const [row] = await withStoredImages(content, actor, async (tx, content) => {
+      const [row] = await withStoredImages({ content, embeds: null }, actor, async (tx, { content, embeds }) => {
         const created = await tx
           .insert(newsletter)
           .values({
@@ -200,7 +246,8 @@ export function createNewsletterService(deps: Deps) {
             preheader,
             postId,
             content: (content as Row["content"]) ?? null,
-            html: render({ subject: input.subject, preheader, content }),
+            embeds,
+            html: render({ subject: input.subject, preheader, content, embeds }),
             createdBy: actor.id,
           })
           .returning();
@@ -220,24 +267,20 @@ export function createNewsletterService(deps: Deps) {
       };
       if (input.content) assertValidContent(input.content);
       if (input.postId) {
-        const [p] = await db
-          .select({ id: post.id, title: post.title, slug: post.slug, section: post.section, content: post.content, excerpt: post.excerpt, coverImageUrl: post.coverImageUrl, coverImageAlt: post.coverImageAlt })
-          .from(post)
-          .where(eq(post.id, input.postId))
-          .limit(1);
-        if (!p) throw notFound("Post not found");
+        const p = await findPost(input.postId);
         // Post-mode editors send no body: rebuild it from the (possibly newly chosen) post, as `create` does.
         if (!next.content) next.content = contentFromPost(p, deps.config.siteUrl);
       }
-      const [row] = await withStoredImages(next.content, actor, async (tx, content) => {
+      const [row] = await withStoredImages({ content: next.content, embeds: existing.embeds }, actor, async (tx, { content, embeds }) => {
         const updated = await tx
           .update(newsletter)
           .set({
             subject: next.subject,
             preheader: next.preheader,
             content: content as Row["content"],
+            embeds,
             ...(input.postId !== undefined ? { postId: input.postId } : {}),
-            html: render({ ...next, content }),
+            html: render({ ...next, content, embeds }),
             updatedAt: sql`now()`,
           })
           .where(and(eq(newsletter.id, id), inArray(newsletter.status, [...EDITABLE])))
@@ -263,7 +306,7 @@ export function createNewsletterService(deps: Deps) {
     async preview(id: string): Promise<{ html: string }> {
       const row = await find(id);
       if (!row.content) return { html: previewHtml(renderNewsletterHtml(deps.config, { subject: row.subject, preheader: row.preheader, content: { root: { type: "root", children: [] } } })) };
-      return { html: previewHtml(render(row)) };
+      return { html: previewHtml(render(await withEmbeds(row))) };
     },
 
     async test(actor: Actor, id: string, email: string): Promise<{ sent: boolean; provider: "listmonk" | "noop"; warning: string | null }> {
@@ -272,7 +315,7 @@ export function createNewsletterService(deps: Deps) {
       await audit(db, actor, { action: "newsletter.test", targetType: "newsletter", targetId: id, meta: { to: maskEmail(email) } });
       if (isNoop()) return { sent: false, provider: "noop", warning: NOOP_WARNING };
       try {
-        await provider().testCampaign({ subject: defuseTemplateTags(`[Test] ${row.subject}`), to: email, html: render(row) });
+        await provider().testCampaign({ subject: defuseTemplateTags(`[Test] ${row.subject}`), to: email, html: render(await withEmbeds(row)) });
       } catch (err) {
         deps.logger.error({ newsletterId: id, err: err instanceof Error ? err.message : String(err) }, "newsletter test send failed");
         throw new HttpError(502, "internal", `The newsletter provider could not send the test: ${err instanceof Error ? err.message : "unknown error"}`);
