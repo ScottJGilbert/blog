@@ -11,14 +11,12 @@ async function expectNoViolations(page: Page) {
 }
 
 // Pages not covered by e2e/ui (they need a token / outcome query); the three themes are
-// home (/reset-password, /newsletter/*), personal and engineering (posts, with comments loaded).
+// home (/reset-password), personal and engineering (posts, with comments loaded).
 const STATIC = [
   "/reset-password?token=abcdefghijklmnop",
   "/reset-password",
   "/verify-email?verified=1",
   "/verify-email?error=invalid_token",
-  "/newsletter/confirm?token=invalid-token-value",
-  "/newsletter/unsubscribe?token=invalid-token-value",
   "/search?tag=postgres",
   "/search?q=zzzzqqqq",
   "/personal?tag=life",
@@ -65,7 +63,7 @@ for (const mode of MODES) {
       await page.setViewportSize({ width: 360, height: 740 });
       await gotoThemed(page, "/personal", mode);
       await page.getByRole("button", { name: "Menu" }).click();
-      await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Sign in", exact: true })).toBeVisible();
       await expectNoViolations(page);
     });
   });

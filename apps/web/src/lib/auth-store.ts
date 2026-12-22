@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import type { Me } from "@blog/shared";
 import { isApiError } from "./api-error";
+import { AUTH_HINT_COOKIE as HINT_COOKIE } from "./auth-hint";
 import { getBrowserApi } from "./browser-api";
 
 /**
@@ -16,11 +17,14 @@ import { getBrowserApi } from "./browser-api";
  */
 export type AuthState =
   | { status: "unknown"; me: null }
-  /** `left`: signed out (or deleted the account) on purpose, as opposed to having no session. */
-  | { status: "anonymous"; me: null; left?: true }
+  /**
+   * `left`: signed out (or deleted the account) on purpose, as opposed to having no session.
+   * `checked`: the API said there is no session; otherwise that is only assumed (no hint cookie).
+   * `unreachable`: the API could not be asked.
+   */
+  | { status: "anonymous"; me: null; left?: true; checked?: true; unreachable?: true }
   | { status: "authenticated"; me: Me };
 
-const HINT_COOKIE = "blog-auth";
 const UNKNOWN: AuthState = { status: "unknown", me: null };
 const ANONYMOUS = { status: "anonymous", me: null } as const;
 
@@ -66,9 +70,9 @@ export function refreshAuth({ force = false }: { force?: boolean } = {}): Promis
     .catch((err: unknown) => {
       if (isApiError(err) && (err.status === 401 || err.status === 403)) {
         setHint(false);
-        emit(ANONYMOUS);
-      } else if (state.status === "unknown") {
-        emit(ANONYMOUS); // API unreachable: behave as signed out, retry on next navigation
+        emit({ ...ANONYMOUS, checked: true });
+      } else if (state.status !== "authenticated") {
+        emit({ ...ANONYMOUS, unreachable: true }); // behave as signed out, retry on next navigation
       }
     })
     .finally(() => {
@@ -77,10 +81,11 @@ export function refreshAuth({ force = false }: { force?: boolean } = {}): Promis
   return inflight;
 }
 
-/** Call after a successful sign-in / verification so every island updates. */
-export function markSignedIn(): Promise<void> {
+/** Call after a successful sign-in / verification so every island updates. Resolves to whether the session was found. */
+export async function markSignedIn(): Promise<boolean> {
   setHint(true);
-  return refreshAuth({ force: true });
+  await refreshAuth({ force: true });
+  return state.status === "authenticated";
 }
 
 export function markSignedOut() {
@@ -88,7 +93,7 @@ export function markSignedOut() {
   emit({ ...ANONYMOUS, left: true });
 }
 
-/** Update the cached profile after PATCH /api/me or a subscription change. */
+/** Update the cached profile after PATCH /api/me. */
 export function setMe(me: Me) {
   emit({ status: "authenticated", me });
 }

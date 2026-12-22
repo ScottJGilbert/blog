@@ -10,7 +10,7 @@ test.describe("browsing", () => {
     await expect(latest.getByRole("link", { name: "Notes from a Slow Morning" })).toBeVisible();
     await expect(latest.getByRole("link", { name: /Typed API Client/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Personal Blog" })).toBeVisible();
-    await expect(page.locator("#newsletter").getByRole("button", { name: "Subscribe" })).toBeVisible();
+    await expect(page.locator("#newsletter").getByRole("link", { name: "Sign in to subscribe" })).toBeVisible();
   });
 
   test("section listings only show their own section; tag chips filter via ?tag=", async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe("browsing", () => {
 });
 
 test.describe("post pages", () => {
-  test("renders header, cover, TOC, content, tags, share, related, prev/next, comments, newsletter", async ({ page }) => {
+  test("renders header, cover, TOC, content, tags, share, related, prev/next, comments", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/engineering/${ENGINEERING_SLUG}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Hybrid Search/);
@@ -103,7 +103,6 @@ test.describe("post pages", () => {
     await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "More from this section" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Related posts" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /Get the next one by email/ })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Comments" })).toBeAttached();
   });
 

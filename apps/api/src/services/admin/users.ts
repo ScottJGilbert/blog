@@ -4,6 +4,7 @@ import { revokeUserSessions } from "../../auth";
 import type { Deps } from "../../deps";
 import { HttpError, conflict, forbidden, notFound } from "../../errors";
 import { audit } from "../../lib/audit";
+import { createSubscriptionsService } from "../newsletter/subscriptions";
 import { likePattern } from "./common";
 
 type UserRow = typeof user.$inferSelect;
@@ -116,7 +117,7 @@ export function createAdminUsersService(deps: Deps) {
     /**
      * Delete an account. Posts are `ON DELETE RESTRICT`: a user who owns posts yields 409 unless `reassignTo`
      * (another active admin) is given, in which case the posts move there in the same transaction. Comments,
-     * subscriptions, media, newsletters, API keys and audit rows keep existing (FK SET NULL); sessions/accounts cascade.
+     * media, newsletters, API keys and audit rows keep existing (FK SET NULL); sessions/accounts cascade; the newsletter subscription is erased in listmonk.
      */
     async remove(actor: Actor, id: string, opts: { reassignTo?: string } = {}): Promise<void> {
       const target = await find(id);
@@ -144,6 +145,8 @@ export function createAdminUsersService(deps: Deps) {
           meta: { email: target.email, role: target.role, reassignedPosts: reassigned, ...(reassigned ? { reassignTo: opts.reassignTo } : {}) },
         });
       });
+      // best effort (failures are logged): the address can still be removed in listmonk, or by its owner from any newsletter
+      if (target.emailVerified) await createSubscriptionsService(deps).erase(target).catch(() => undefined);
     },
   };
 }

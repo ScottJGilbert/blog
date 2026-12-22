@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LuCircleCheck, LuMailQuestion } from "react-icons/lu";
-import { AuthCard, linkClass } from "@/components/auth/AuthCard";
+import { AuthCard } from "@/components/auth/AuthCard";
 import { AuthSync } from "@/components/auth/AuthSync";
 import { ResendVerification } from "@/components/auth/ResendVerification";
+import { BackToSignIn, SignInButtonIfNeeded } from "@/components/auth/SignInLinks";
 import { ButtonLink } from "@/components/ui/Button";
 import { safeNext } from "@/lib/safe-redirect";
 
@@ -36,9 +36,7 @@ export default async function VerifyEmailPage({ searchParams }: PageProps<"/veri
           <ButtonLink href={next} size="lg">
             Continue
           </ButtonLink>
-          <ButtonLink href="/login" variant="secondary" size="lg">
-            Sign in
-          </ButtonLink>
+          <SignInButtonIfNeeded />
         </div>
       </AuthCard>
     );
@@ -52,11 +50,7 @@ export default async function VerifyEmailPage({ searchParams }: PageProps<"/veri
           ? "Verification links expire after an hour and work once. Request a fresh one below."
           : "Open the link in your verification email to finish setting up your account, or request a new one below."
       }
-      footer={
-        <Link prefetch={false} href="/login" className={linkClass}>
-          Back to sign in
-        </Link>
-      }
+      footer={<BackToSignIn />}
     >
       <div className="mb-6 flex items-start gap-3">
         <LuMailQuestion aria-hidden className="mt-0.5 size-6 shrink-0 text-accent" />

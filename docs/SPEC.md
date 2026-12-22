@@ -82,8 +82,9 @@ unset. Do not copy local defaults to production.
 | `MAILER_DRIVER`, `SMTP_URL`, `RESEND_API_KEY`, `MAIL_FROM` | Email driver (`console` by default, or `smtp` / `resend`), connection/API key, and sender. Configure a real sender in production to deliver verification and password-reset mail. |
 | `STORAGE_DRIVER`, `UPLOAD_DIR`, `BLOB_READ_WRITE_TOKEN` | Media storage (`local` by default; `vercel-blob` needs the Blob token). Vercel's filesystem is read-only, so without Blob uploads return `503`. |
 | `EMBEDDING_API_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` | OpenAI-compatible embedding endpoint (default URL and `text-embedding-3-small` model). Embeddings and semantic search are disabled when the key is empty. |
-| `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_WEBHOOK_SECRET`, `LISTMONK_AUTH_SCHEME`, `LISTMONK_TEMPLATE_ID`, `LISTMONK_FROM_EMAIL` | Optional newsletter provider and campaign settings. With no URL, the API uses a no-op provider. See [newsletter setup](NEWSLETTERS.md). |
+| `LISTMONK_URL`, `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_AUTH_SCHEME`, `LISTMONK_TEMPLATE_ID`, `LISTMONK_FROM_EMAIL` | Optional newsletter provider and campaign settings. With no URL, the API uses a no-op provider. See [newsletter setup](NEWSLETTERS.md). |
 | `WEB_REVALIDATE_URL`, `WEB_INTERNAL_URL`, `REVALIDATE_SECRET`, `VERCEL_AUTOMATION_BYPASS_SECRET` | Cache revalidation target and shared secret. The target is explicit, then `WEB_INTERNAL_URL`, then this deployment's public URL; protected Vercel previews need the bypass secret. Avoid a circular API-to-web service binding. |
+| `RESEND_WEBHOOK_SECRET`, `NEWSLETTER_POSTAL_ADDRESS` | Optional: bounce/complaint webhook signing secret; postal address in the newsletter footer. |
 | `CRON_SECRET` | Bearer secret for scheduled publishing and newsletter cron endpoints. |
 | `RATE_LIMIT_ENABLED`, `RATE_LIMIT_STORE`, `REINDEX_BUDGET_MS` | Rate-limit enable switch (enabled outside tests by default), abuse-sensitive limiter store (`memory` locally, `postgres` on Vercel), and per-request embedding reindex time budget (240000 ms on Vercel; unlimited elsewhere). |
 | `MIGRATE_ON_BUILD`, `SEED_ON_BUILD`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_READER_EMAIL`, `SEED_READER_PASSWORD`, `SEED_RESET_PASSWORDS`, `SEED_ALLOW_REMOTE` | Optional deployment build migration/preview-seed controls. See [build-time migrations](DEPLOYMENT.md#1-database-neon-postgres). |
@@ -124,7 +125,7 @@ All ids are `uuid` (default `gen_random_uuid()`) except Better Auth tables (text
 * `post_embedding`: post_id PK→post (cascade), `model` text, `content_hash` text, `embedding vector(1536)`, `updated_at`; HNSW index `vector_cosine_ops`.
 * `comment`: id, post_id, author_id → user, `parent_id` nullable → comment (**max depth 1**: replies to replies attach to the top-level parent), `body` text (plain text, ≤ 4000 chars), `status` enum('visible','hidden','deleted'), created_at, edited_at.
 * `comment_report`: id, comment_id, reporter_id, reason, created_at, `resolved_at`. Unique (comment_id, reporter_id).
-* `subscriber`: id, `email` unique (lowercased), `user_id` nullable → user, `status` enum('pending','confirmed','unsubscribed'), `confirm_token`, `unsubscribe_token` (unique, random), `listmonk_subscriber_id` int nullable, `source` text, created_at, confirmed_at, unsubscribed_at.
+* Subscribers are not stored here: listmonk owns the list ([NEWSLETTERS.md](NEWSLETTERS.md)).
 * `newsletter`: id, `subject`, `preheader`, `post_id` nullable, `content` jsonb nullable (Lexical state) , `html` text (rendered snapshot), `status` enum('draft','scheduled','sending','sent','failed'), `listmonk_campaign_id` int nullable, `scheduled_for`, `sent_at`, `stats` jsonb, `created_by` → user, created_at, updated_at.
 * `media`: id, `key` unique (storage key), `url`, `mime`, `size_bytes`, `width`, `height`, `alt`, `uploaded_by`, created_at.
 * `api_key`: id, `name`, `prefix` (first 8 chars, shown in UI), `key_hash` (sha256), `scopes` text[] (`posts:read`,`comments:read`,`tags:read`), `last_used_at`, `revoked_at`, `created_by`, created_at. Keys are shown once on creation, format `blg_<random>`.
@@ -147,11 +148,11 @@ Content type JSON (`application/json`), except media upload (multipart) and `fee
 Pagination: `?page=1&pageSize=10` (pageSize max 50, default 10). Dates are ISO strings. DTOs are defined once as zod schemas in `@blog/shared` and used by API validation, web, admin. The typed client in `@blog/shared/client` (`createApiClient({ baseUrl, fetch? })`) wraps every endpoint below.
 
 Auth: Better Auth cookie session. `requireUser`, `requireAdmin` middleware. Banned users cannot sign in or post. CSRF: state-changing requests require `Origin` (or `Referer`) host to match `SITE_URL`/`BETTER_AUTH_URL`/trusted origins unless authenticated by API key.
-Rate limits (express-rate-limit, in-memory is fine): auth endpoints 10/min/IP, comment create 10/min/user, subscribe 5/min/IP, public read 120/min/IP (higher with API key).
+Rate limits (express-rate-limit, in-memory is fine): auth endpoints 10/min/IP, comment create 10/min/user, subscription changes 5/min/user, public read 120/min/IP (higher with API key).
 
 ### 5.1 Auth & session
 * `ALL /api/auth/*` → Better Auth handler (sign-up/email, sign-in/email, sign-out, get-session, forget/reset password, verify email, social).
-* `GET /api/me` → `{ data: { id, name, email, image, role, emailVerified, subscription: { status } | null } }` (401 if signed out).
+* `GET /api/me` → `{ data: { id, name, email, image, role, emailVerified } }` (401 if signed out).
 * `PATCH /api/me` `{ name?, image? }`. `DELETE /api/me` → anonymises account (comments body kept as "[deleted]" author "Deleted user").
 
 ### 5.2 Public content
@@ -170,11 +171,8 @@ Rate limits (express-rate-limit, in-memory is fine): auth endpoints 10/min/IP, c
 * `POST /api/comments/:id/report` (auth) `{ reason }` (reason 3–500 chars) → 204.
 
 ### 5.4 Newsletter (public)
-* `POST /api/newsletter/subscribe` `{ email, source? }` → 202; creates/updates `subscriber` as `pending`, sends a confirmation email (double opt-in) with link `SITE_URL/newsletter/confirm?token=…`. Always 202 (no enumeration). Signed-in users with verified email may subscribe via `POST /api/me/subscription` (instantly `confirmed`).
-* `POST /api/newsletter/confirm` `{ token }` → marks confirmed and upserts the subscriber into the listmonk list (when configured) → `{ data: { status: "confirmed" } }`.
-* `POST /api/newsletter/unsubscribe` `{ token }` (also `GET /api/newsletter/unsubscribe?token=` for List-Unsubscribe one-click) → sets unsubscribed + blocklists/removes in listmonk.
-* `GET /api/me/subscription`, `PUT /api/me/subscription` `{ subscribed: boolean }`, `DELETE`.
-* `POST /api/webhooks/listmonk` (secret header `x-webhook-secret`) bounce/unsubscribe sync (best effort).
+* `GET /api/me/subscription`, `PUT /api/me/subscription` `{ subscribed: boolean }` → `{ data: { status: "subscribed" | "not_subscribed" | "blocked" | "unavailable" } }`; `PUT` needs a verified email address. Unsubscribe links in emails lead to listmonk.
+* `POST /api/webhooks/resend` (Svix signature) forwards bounces and complaints to listmonk.
 
 ### 5.5 Admin (all require role `admin`; every mutation writes `audit_log`)
 * **Posts**: `GET /api/admin/posts?status&section&q&page&pageSize` (includes drafts, no content), `GET /api/admin/posts/:id` (full), `POST /api/admin/posts`, `PATCH /api/admin/posts/:id`, `DELETE /api/admin/posts/:id`,
@@ -183,9 +181,9 @@ Rate limits (express-rate-limit, in-memory is fine): auth endpoints 10/min/IP, c
 * **Users**: `GET /api/admin/users?q&role&page`, `GET /api/admin/users/:id`, `PATCH /api/admin/users/:id {role?}`, `POST …/:id/ban {reason}`, `POST …/:id/unban`, `DELETE …/:id`. Cannot demote/ban/delete yourself or the last admin.
 * **Comments**: `GET /api/admin/comments?status&reported=true&page`, `PATCH /api/admin/comments/:id {status}`, `POST /api/admin/comments/:id/resolve-reports`.
 * **Newsletters**: `GET /api/admin/newsletters`, `POST` (create draft, optionally from `postId`), `GET/PATCH/DELETE /:id`, `POST /:id/preview` → `{ html }`, `POST /:id/test {email}`, `POST /:id/send` (creates + starts listmonk campaign; idempotent per newsletter), `POST /:id/schedule {scheduledFor}`, `GET /:id/stats` (pulls campaign stats).
-  `GET /api/admin/subscribers?status&q&page`, `DELETE /api/admin/subscribers/:id`, `POST /api/admin/subscribers/sync` (re-sync with listmonk).
+  `GET /api/admin/subscribers` → `{ configured, subscribers, manageUrl }` (size of the list and a link to it in listmonk).
 * **API keys**: `GET/POST /api/admin/api-keys`, `DELETE /:id` (revoke).
-* **Stats**: `GET /api/admin/stats` → `{ posts{published,draft,scheduled}, comments{total,reported}, users{total,admins}, subscribers{confirmed,pending}, recentPosts[], recentComments[] }`.
+* **Stats**: `GET /api/admin/stats` → `{ posts{published,draft,scheduled}, comments{total,reported}, users{total,admins}, subscribers{total}, recentPosts[], recentComments[] }`.
 * `POST /api/admin/embeddings/reindex` → starts re-embedding all published posts (when provider configured).
 * **Cron** (Vercel Cron, `Authorization: Bearer $CRON_SECRET`): `POST /api/cron/publish-scheduled` (flips due `scheduled` posts to `published`, revalidates web, sends due newsletters).
 
@@ -194,8 +192,8 @@ Read-only, versioned, stable, CORS `*` (GET only), cacheable (`Cache-Control: pu
 `GET /api/v1/posts` (same filters as §5.2), `GET /api/v1/posts/:slug` (includes `contentHtml` and Lexical `content`), `GET /api/v1/tags`, `GET /api/v1/search`, `GET /api/v1/comments?postSlug=` (visible comments, requires key scope `comments:read`), plus `GET /api/v1/openapi.json` (hand-maintained OpenAPI 3.1 document describing these).
 
 ### 5.7 Newsletter ↔ listmonk
-* `ListmonkClient` (fetch based; base URL + API user/token; basic auth `user:token`): ensure list, upsert subscriber (`/api/subscribers`), set status, create campaign (`/api/campaigns`, content_type `html`, `template_id` optional), start (`PUT /api/campaigns/:id/status {status:"running"}`), campaign stats, transactional test via `POST /api/tx` or a one-off test campaign endpoint (`POST /api/campaigns/:id/test`).
-* Interface `NewsletterProvider` (`upsertSubscriber`, `removeSubscriber`, `sendCampaign`, `testCampaign`, `campaignStats`) with `ListmonkProvider` and `NoopProvider` (used when `LISTMONK_URL` is unset: logs, marks sent=false with clear admin warning). All newsletter logic is tested against a fake listmonk HTTP server.
+* `ListmonkClient` (fetch based; base URL + API user/token; basic auth `user:token`): ensure list, read and change list membership (`/api/subscribers`), create campaign (`/api/campaigns`, content_type `html`, `template_id` optional), start (`PUT /api/campaigns/:id/status {status:"running"}`), campaign stats, transactional test via `POST /api/tx` or a one-off test campaign endpoint (`POST /api/campaigns/:id/test`).
+* Interface `NewsletterProvider` (`subscriptionStatus`, `subscribe`, `unsubscribe`, `eraseSubscriber`, `subscriberCount`, `recordBounce`, `sendCampaign`, `testCampaign`, `campaignStats`) with `ListmonkProvider` and `NoopProvider` (used when `LISTMONK_URL` is unset: logs, marks sent=false with clear admin warning). All newsletter logic is tested against a fake listmonk HTTP server.
 * `docker-compose.yml` runs `pgvector/pgvector:pg16` (app DB), `postgres` (listmonk DB) and `listmonk/listmonk`, with a documented `config.toml`/env block.
 
 ## 6. Content standard (`packages/content`)
@@ -212,7 +210,7 @@ Responsive: mobile (≥320), tablet (768), desktop (≥1024+) tested at 360×740
 
 **Sections / theme identities**: Cookbook = linen + aubergine, gingham motif, numbered recipe-card index and a printable recipe page; Home = green "arboretum" editorial palette; Engineering = technical zinc/emerald, grid motif; Personal = warm editorial (warm paper tones, soft accent). **Typography is identical in all sections and modes (Epilogue display + Manrope body + system mono for code); only colours/motifs differ per theme**. Implement via a `data-section="home|personal|engineering"` attribute on the section wrapper + CSS variables (semantic tokens: `--bg --surface --text --muted --accent --border --ring`) layered on Tailwind v4 `@theme`, each with light and dark values. The navbar/footer adopt the current section's theme.
 
-**Routes** (web): `/` home (hero, latest posts across sections, section cards, newsletter CTA), `/personal`, `/engineering`, `/cookbook` (paginated listings `?page=`, tag filter `?tag=`), `/personal/[slug]` & `/engineering/[slug]` (post page: header, cover, content from `contentHtml`, TOC on wide screens, tags, share link, related posts, prev/next, comments, newsletter box), `/search`, `/tags/[tag]`→ redirects to section-agnostic `/search?tag=`, `/about`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/account`, `/newsletter/confirm`, `/newsletter/unsubscribe`, `/feed.xml`, `/sitemap.xml`, `/robots.txt`, `not-found`, `error`, `loading` skeletons with identical dimensions, `/internal/revalidate` (POST, secret-guarded). Data fetched in Server Components via the `@blog/shared/client` using `API_INTERNAL_URL`; use tag-based caching so admin publishes revalidate pages. Per-page metadata, canonical URLs, OpenGraph/Twitter, JSON-LD `BlogPosting`.
+**Routes** (web): `/` home (hero, latest posts across sections, section cards, newsletter CTA), `/personal`, `/engineering`, `/cookbook` (paginated listings `?page=`, tag filter `?tag=`), `/personal/[slug]` & `/engineering/[slug]` (post page: header, cover, content from `contentHtml`, TOC on wide screens, tags, share link, related posts, prev/next, comments, newsletter box), `/search`, `/tags/[tag]`→ redirects to section-agnostic `/search?tag=`, `/about`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/account`, `/feed.xml`, `/sitemap.xml`, `/robots.txt`, `not-found`, `error`, `loading` skeletons with identical dimensions, `/internal/revalidate` (POST, secret-guarded). Data fetched in Server Components via the `@blog/shared/client` using `API_INTERNAL_URL`; use tag-based caching so admin publishes revalidate pages. Per-page metadata, canonical URLs, OpenGraph/Twitter, JSON-LD `BlogPosting`.
 
 ## 8. Admin requirements (apps/admin)
 

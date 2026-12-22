@@ -1,5 +1,5 @@
 import type { Logger } from "../../logger";
-import type { CampaignStats, NewsletterProvider, TestCampaignInput } from "./provider";
+import type { BounceReport, CampaignStats, NewsletterProvider, TestCampaignInput } from "./provider";
 
 /** Used when LISTMONK_URL is not configured: logs and does nothing. Callers should surface "not configured" in the admin UI. */
 export class NoopProvider implements NewsletterProvider {
@@ -7,15 +7,26 @@ export class NoopProvider implements NewsletterProvider {
 
   constructor(private readonly logger?: Logger) {}
 
-  async upsertSubscriber(_email: string, _name?: string): Promise<{ externalId: string }> {
-    this.logger?.debug("[newsletter:noop] upsertSubscriber skipped (no newsletter provider configured)");
-    return { externalId: "noop" };
+  async subscriptionStatus(_email: string): Promise<"not_subscribed"> {
+    return "not_subscribed";
   }
-  async removeSubscriber(_externalIdOrEmail: string): Promise<void> {
-    this.logger?.debug("[newsletter:noop] removeSubscriber skipped");
+  async subscribe(_email: string, _name?: string): Promise<void> {
+    this.logger?.debug("[newsletter:noop] subscribe skipped (no newsletter provider configured)");
   }
-  async deleteSubscriber(_externalIdOrEmail: string): Promise<void> {
-    this.logger?.debug("[newsletter:noop] deleteSubscriber skipped");
+  async unsubscribe(_email: string): Promise<void> {
+    this.logger?.debug("[newsletter:noop] unsubscribe skipped");
+  }
+  async eraseSubscriber(_email: string): Promise<void> {
+    this.logger?.debug("[newsletter:noop] eraseSubscriber skipped");
+  }
+  async subscriberCount(): Promise<number> {
+    return 0;
+  }
+  async manageUrl(): Promise<string | null> {
+    return null;
+  }
+  async recordBounce(_report: BounceReport): Promise<void> {
+    this.logger?.debug("[newsletter:noop] recordBounce skipped");
   }
   async sendCampaign(input: { subject: string; html: string; preheader?: string; name: string }): Promise<{ campaignId: string }> {
     this.logger?.warn(`[newsletter:noop] campaign "${input.name}" NOT sent: no newsletter provider configured (set LISTMONK_URL)`);

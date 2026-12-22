@@ -1,7 +1,6 @@
 import {
   CreateNewsletterInputSchema,
   ListNewslettersQuerySchema,
-  ListSubscribersQuerySchema,
   ScheduleNewsletterInputSchema,
   TestNewsletterInputSchema,
   UpdateNewsletterInputSchema,
@@ -13,7 +12,7 @@ import { ok, paginated } from "../../lib/pagination";
 import { parseBody, parseQuery } from "../../lib/validate";
 import { actorOf, uuidParam } from "../../services/admin/common";
 import { createNewsletterService } from "../../services/newsletter/service";
-import { createSubscribersService } from "../../services/newsletter/subscribers";
+import { createSubscriptionsService } from "../../services/newsletter/subscriptions";
 
 /**
  * `/admin/newsletters` and `/admin/subscribers` (SPEC §5.5, §5.7).
@@ -28,7 +27,7 @@ import { createSubscribersService } from "../../services/newsletter/subscribers"
 export function adminNewslettersRouter(deps: Deps): Router {
   const router = Router();
   const svc = createNewsletterService(deps);
-  const subscribers = createSubscribersService(deps);
+  const subscriptions = createSubscriptionsService(deps);
   // 5 test e-mails / minute / admin (a test send reaches a real inbox)
   const testLimiter = makeLimiter(deps.config.rateLimit.enabled, {
     windowMs: 60_000,
@@ -86,21 +85,9 @@ export function adminNewslettersRouter(deps: Deps): Router {
     ok(res, await svc.stats(uuidParam(req)));
   });
 
-  // ----- subscribers -------------------------------------------------------------------------------------------
-  router.get("/subscribers", async (req, res) => {
-    const q = parseQuery(ListSubscribersQuerySchema, req);
-    const { items, total } = await subscribers.list(q);
-    paginated(res, { data: items, total, page: q.page, pageSize: q.pageSize });
-  });
-
-  // registered before `/subscribers/:id` so "sync" is never taken for an id (different method anyway)
-  router.post("/subscribers/sync", async (req, res) => {
-    ok(res, await subscribers.sync(actorOf(req)));
-  });
-
-  router.delete("/subscribers/:id", async (req, res) => {
-    await subscribers.remove(actorOf(req), uuidParam(req));
-    res.status(204).end();
+  // Subscribers live in listmonk only: this is the head count and the link to manage them there.
+  router.get("/subscribers", async (_req, res) => {
+    ok(res, await subscriptions.audience());
   });
 
   return router;

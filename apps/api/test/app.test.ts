@@ -1,4 +1,4 @@
-import { eq, user, comment, post, subscriber } from "@blog/db";
+import { eq, user, comment, post } from "@blog/db";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import request from "supertest";
 import { anonAgent, buildTestApp, createUser, signUpAndSignIn, type TestApp } from "./helpers";
@@ -127,12 +127,11 @@ describe("CORS", () => {
 });
 
 describe("/api/me", () => {
-  it("returns the profile incl. subscription status; PATCH updates name/image", async () => {
+  it("returns the profile; PATCH updates name/image", async () => {
     const s = await signUpAndSignIn(t, { name: "Ada" });
-    await t.db.insert(subscriber).values({ email: s.email, userId: s.user.id, status: "confirmed", unsubscribeToken: "tok-1" });
     const me = await s.agent.get("/api/me").expect(200);
     expect(me.body.data).toEqual({
-      id: s.user.id, name: "Ada", email: s.email, image: null, role: "reader", emailVerified: true, subscription: { status: "confirmed" },
+      id: s.user.id, name: "Ada", email: s.email, image: null, role: "reader", emailVerified: true,
     });
     const patched = await s.agent.patch("/api/me").send({ name: "Ada L.", image: "https://example.com/a.png" }).expect(200);
     expect(patched.body.data).toMatchObject({ name: "Ada L.", image: "https://example.com/a.png" });

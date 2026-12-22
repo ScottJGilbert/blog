@@ -26,10 +26,10 @@ function layout(i: LayoutInput): string {
   const footer = i.footer ? `<p style="margin:24px 0 0;font-size:12px;line-height:1.5;color:#9ca3af">${escapeHtml(i.footer)}</p>` : "";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(i.heading)}</title></head>
-<body style="margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px;padding:32px">
-<tr><td><p style="margin:0 0 8px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#166534">${escapeHtml(i.siteName)}</p>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;background:#f3f4f6"><tr><td align="center" style="padding:12px 0">
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:560px;table-layout:fixed;background:#ffffff">
+<tr><td style="padding:20px 16px;word-wrap:break-word;overflow-wrap:break-word"><p style="margin:0 0 8px;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#166534">${escapeHtml(i.siteName)}</p>
 <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827">${escapeHtml(i.heading)}</h1>
 ${paras}${button}${footer}</td></tr></table></td></tr></table></body></html>`;
 }
@@ -59,17 +59,4 @@ export function resetPasswordEmail(i: { siteName: string; name: string; url: str
     button: { label: "Choose a new password", url: i.url },
   };
   return { subject: `Reset your ${i.siteName} password`, html: layout(l), text: text(l) };
-}
-
-export function newsletterConfirmEmail(i: { siteName: string; url: string; unsubscribeUrl?: string }): Rendered {
-  const l: LayoutInput = {
-    siteName: i.siteName,
-    heading: "Confirm your subscription",
-    paragraphs: [`Please confirm that you would like to receive new posts from ${i.siteName} by email.`],
-    button: { label: "Yes, subscribe me", url: i.url },
-    footer: i.unsubscribeUrl
-      ? `Not you? Ignore this message and you will not be subscribed, or unsubscribe here: ${i.unsubscribeUrl}`
-      : "If you did not ask for this, ignore this message and you will not be subscribed.",
-  };
-  return { subject: `Confirm your subscription to ${i.siteName}`, html: layout(l), text: text(l) };
 }

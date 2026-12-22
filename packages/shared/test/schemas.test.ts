@@ -11,7 +11,6 @@ import {
   PostSummarySchema,
   ReportCommentInputSchema,
   SearchQuerySchema,
-  SubscribeInputSchema,
   UpdateMeInputSchema,
   UpdatePostInputSchema,
   paginationMeta,
@@ -72,10 +71,6 @@ describe("inputs", () => {
     expect(ReportCommentInputSchema.safeParse({ reason: "ab" }).success).toBe(false);
     expect(ReportCommentInputSchema.safeParse({ reason: "abc" }).success).toBe(true);
     expect(ReportCommentInputSchema.safeParse({ reason: "x".repeat(501) }).success).toBe(false);
-  });
-  it("subscribe lowercases + validates email", () => {
-    expect(SubscribeInputSchema.parse({ email: "  Foo@Example.COM " }).email).toBe("foo@example.com");
-    expect(SubscribeInputSchema.safeParse({ email: "nope" }).success).toBe(false);
   });
   it("create post requires title/section/content, defaults tags", () => {
     const ok = CreatePostInputSchema.parse({ title: " T ", section: "personal", content: emptyDoc });

@@ -170,12 +170,11 @@ describe("createApiClient", () => {
       api.admin.users.ban("u", { reason: "r" }),
       api.admin.comments.resolveReports("c"),
       api.admin.newsletters.send("n"),
-      api.admin.subscribers.sync(),
+      api.admin.audience(),
       api.admin.apiKeys.revoke("k"),
       api.admin.embeddings.reindex(),
       api.v1.comments({ postSlug: "x" }),
       api.v1.openapi(),
-      api.newsletter.confirm("tokentoken"),
       api.subscription.set(true),
     ]);
     expect(calls.map((c) => `${c.init.method} ${c.url.replace("http://x.test", "")}`)).toEqual([
@@ -185,12 +184,11 @@ describe("createApiClient", () => {
       "POST /api/admin/users/u/ban",
       "POST /api/admin/comments/c/resolve-reports",
       "POST /api/admin/newsletters/n/send",
-      "POST /api/admin/subscribers/sync",
+      "GET /api/admin/subscribers",
       "DELETE /api/admin/api-keys/k",
       "POST /api/admin/embeddings/reindex",
       "GET /api/v1/comments?postSlug=x",
       "GET /api/v1/openapi.json",
-      "POST /api/newsletter/confirm",
       "PUT /api/me/subscription",
     ]);
   });

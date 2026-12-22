@@ -18,14 +18,15 @@ const LINK = 'style="color:#6b7280;text-decoration:underline"';
  * (or inject into) listmonk's template compilation.
  */
 export function renderNewsletterHtml(
-  config: Pick<Config, "siteUrl" | "siteName">,
+  config: Pick<Config, "siteUrl" | "siteName" | "newsletterPostalAddress">,
   input: { subject: string; preheader?: string | null; content: unknown },
 ): string {
   const { html: fragment } = renderContent(input.content, { target: "email", baseUrl: config.siteUrl });
   const safeFragment = fragment.replaceAll("{{", "&#123;&#123;");
+  const address = config.newsletterPostalAddress ? `<br>${config.newsletterPostalAddress.split("|").map((l) => escapeHtml(defuseTemplateTags(l.trim()))).join("<br>")}` : "";
   const footerHtml =
     `You are receiving this email because you subscribed to ${escapeHtml(defuseTemplateTags(config.siteName))}.<br>` +
-    `<a href="${UNSUBSCRIBE_TAG}" ${LINK}>Unsubscribe</a> &middot; <a href="${MESSAGE_TAG}" ${LINK}>View in browser</a>`;
+    `<a href="${UNSUBSCRIBE_TAG}" ${LINK}>Unsubscribe</a> &middot; <a href="${MESSAGE_TAG}" ${LINK}>View in browser</a>${address}`;
   return wrapEmailHtml(safeFragment, {
     // subject / preheader are admin text, but listmonk compiles the whole body as a Go template: defuse `{{` there too
     title: defuseTemplateTags(input.subject),

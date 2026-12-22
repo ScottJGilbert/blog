@@ -2,7 +2,7 @@
  * Idempotent seed: `pnpm db:seed` locally, `SEED_ON_BUILD=1` on Vercel previews (see migrate-on-build.ts).
  *  - always: tags (+ posts when an author exists)
  *  - local dev only (NODE_ENV !== production AND not on Vercel): the PUBLIC demo users `admin@example.com / admin-password-123`
- *    (admin) and `reader@example.com / reader-password-123`, a few comments, two newsletter subscribers.
+ *    (admin) and `reader@example.com / reader-password-123`, a few comments.
  *  - real accounts (any environment, the only kind created on Vercel): admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, optional
  *    verified reader from `SEED_READER_EMAIL` / `SEED_READER_PASSWORD`. Passwords need >= 16 characters and must not be a known default;
  *    an existing account keeps its password unless `SEED_RESET_PASSWORDS=1`.
@@ -15,7 +15,7 @@ import { readingMinutes, toExcerpt, toPlainText, validateContent, type Content }
 import { and, eq, inArray } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import { closeDb, describeUrl, getDb, isLocalDatabaseUrl, redactUrl, resolveDatabaseUrl, DEFAULT_DATABASE_URL, type Database } from "./client";
-import { account, comment, post, postTag, subscriber, tag, user } from "./schema/index";
+import { account, comment, post, postTag, tag, user } from "./schema/index";
 import { SEED_POSTS, SEED_TAGS } from "./seed-content";
 
 export const DEMO_ADMIN = { email: "admin@example.com", password: "admin-password-123", name: "Demo Admin" } as const;
@@ -33,7 +33,7 @@ export interface SeedAccounts {
 }
 
 export interface SeedOptions {
-  /** Create the public demo users/comments/subscribers. Default: NODE_ENV !== "production". Always refused on Vercel (VERCEL / VERCEL_ENV set). */
+  /** Create the public demo users/comments. Default: NODE_ENV !== "production". Always refused on Vercel (VERCEL / VERCEL_ENV set). */
   demoData?: boolean;
   /** Real accounts to create instead of the demo ones (see `seedAccountsFromEnv`). */
   accounts?: SeedAccounts;
@@ -197,7 +197,7 @@ export async function seed(db: Database, options: SeedOptions = {}): Promise<See
     log(`posts: ${result.posts} (${SEED_POSTS.filter((p) => p.status === "published").length} published)`);
   }
 
-  // --- comments + subscribers (demo only) ---------------------------------------------------------------------------
+  // --- comments (demo only) -----------------------------------------------------------------------------------------
   if (demo && adminId && readerId) {
     const published = await db.select({ id: post.id, slug: post.slug }).from(post).where(inArray(post.slug, SEED_POSTS.filter((p) => p.status === "published").map((p) => p.slug)));
     const bySlug = new Map(published.map((p) => [p.slug, p.id]));
@@ -213,20 +213,6 @@ export async function seed(db: Database, options: SeedOptions = {}): Promise<See
     const c1 = await addComment("postgres-full-text-search-with-weighted-ranking", readerId, "Great walkthrough! Does the generated column make writes noticeably slower?");
     if (c1) await addComment("postgres-full-text-search-with-weighted-ranking", adminId, "Only marginally: the vector is recomputed when title, excerpt or text change, which for a blog is rare.", c1);
     await addComment("notes-from-a-slow-morning", readerId, "This made me put my phone down for a few minutes. Thank you.");
-
-    for (const [email, status] of [["fan@example.com", "confirmed"], ["curious@example.com", "pending"]] as const) {
-      await db
-        .insert(subscriber)
-        .values({
-          email,
-          status,
-          source: "seed",
-          unsubscribeToken: randomBytes(24).toString("base64url"),
-          confirmToken: status === "pending" ? randomBytes(24).toString("base64url") : null,
-          confirmedAt: status === "confirmed" ? new Date() : null,
-        })
-        .onConflictDoNothing({ target: subscriber.email });
-    }
   }
   return result;
 }

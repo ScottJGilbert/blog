@@ -195,7 +195,9 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState<{ tone: "warn" | "ok" | "danger"; text: string } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const { data: confirmed } = useSWR(["subscribers", "confirmed-count"], () => api.admin.subscribers.list({ status: "confirmed", pageSize: 1 }).then((r) => r.meta.total));
+  const { data: audience } = useSWR(["audience"], () => api.admin.audience());
+  const count = audience?.subscribers;
+  const recipients = count == null ? "all subscribers" : `${count.toLocaleString("en")} ${count === 1 ? "subscriber" : "subscribers"}`;
 
   async function sendTest() {
     const email = testEmail.trim();
@@ -223,7 +225,7 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
       title: "Send this newsletter now?",
       description: (
         <>
-          “{saved.subject}” will be sent to {confirmed != null ? <strong>{confirmed.toLocaleString("en")} confirmed subscribers</strong> : "all confirmed subscribers"}.
+          “{saved.subject}” will be sent to <strong>{recipients}</strong>.
           {system && !system.newsletter.configured ? " The newsletter provider is not configured, so nothing will actually be delivered." : " This cannot be undone."}
         </>
       ),
@@ -343,7 +345,7 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
                 </Select>
               </div>
             ) : (
-              <div className={cn("overflow-hidden rounded-lg border border-edge", readOnly && "pointer-events-none opacity-70")}>
+              <div className={cn("overflow-clip rounded-lg border border-edge lg:[&_.toolbar]:top-14!", readOnly && "pointer-events-none opacity-70")}>
                 <div className="p-2 sm:p-3">
                   <RichEditor initialContent={seed} onChange={onContent} onBaseline={onBaseline} flushRef={editorFlush} placeholder="Write your newsletter…" />
                 </div>
@@ -452,7 +454,7 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
                   ) : null}
                 </div>
               )}
-              <p className="text-[0.8125rem] text-muted">Recipients: {confirmed != null ? `${confirmed.toLocaleString("en")} confirmed subscribers` : "confirmed subscribers"}.</p>
+              <p className="text-[0.8125rem] text-muted">Recipients: {recipients}.</p>
             </section>
 
             {showStats ? (

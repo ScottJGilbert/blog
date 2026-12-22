@@ -15,7 +15,7 @@ import { adminUsersRouter } from "./users";
  *   media          GET/POST /media, PATCH/DELETE /media/:id
  *   users          GET /users, GET/PATCH/DELETE /users/:id, POST /users/:id/{ban,unban}
  *   comments       GET /comments, PATCH /comments/:id, POST /comments/:id/resolve-reports
- *   newsletters    CRUD + preview/test/send/schedule/unschedule/stats; subscribers list/delete/sync
+ *   newsletters    CRUD + preview/test/send/schedule/unschedule/stats; GET /subscribers (head count + listmonk link)
  *   misc           api-keys, stats, system, embeddings/reindex
  */
 export function adminRouter(deps: Deps): Router {

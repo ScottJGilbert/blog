@@ -6,7 +6,7 @@
 #
 # Open http://localhost:3000       public site         (Caddy routes like Vercel Services: / -> web, /admin -> admin, /api -> api)
 #      http://localhost:3000/admin  admin app           (seed login: admin@example.com / admin-password-123)
-#      http://localhost:8025        Mailpit: every email the API sends (verification, password reset, newsletter confirmation)
+#      http://localhost:8025        Mailpit: every email the API sends (verification, password reset)
 #      http://localhost:9000        listmonk (profile `newsletters`, admin / listmonk-admin)
 #      localhost:5432               Postgres (user/password/db: blog/blog/blog, plus blog_test for the API test suite)
 #
@@ -106,7 +106,7 @@ services:
       LISTMONK_USER: ${LISTMONK_USER:-}
       LISTMONK_API_TOKEN: ${LISTMONK_API_TOKEN:-}
       LISTMONK_LIST_ID: ${LISTMONK_LIST_ID:-}
-      LISTMONK_WEBHOOK_SECRET: ${LISTMONK_WEBHOOK_SECRET:-}
+      NEWSLETTER_POSTAL_ADDRESS: ${NEWSLETTER_POSTAL_ADDRESS:-}
       WEB_REVALIDATE_URL: http://web:3000/internal/revalidate
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-revalidate-secret}
       CRON_SECRET: ${CRON_SECRET:-dev-cron-secret}

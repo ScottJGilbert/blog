@@ -4,11 +4,14 @@ Newsletters are delivered by [listmonk](https://listmonk.app) (a self-hosted con
 admin apps never see its URL or credentials. Without `LISTMONK_URL` the API runs a no-op provider: everything else keeps working and
 the admin UI shows "not configured" warnings instead of pretending an issue was sent.
 
+listmonk is also the **only place subscribers are stored**. The blog keeps no copy: the account page, the home page and the footer ask
+listmonk (through the API) whether the signed-in reader is on the list.
+
 ```
-reader ──subscribe──▶ API (pending, confirmation mail)
-reader ──confirm────▶ API (confirmed) ──upsert──▶ listmonk list
-admin  ──send───────▶ API ──create+start campaign──▶ listmonk ──SMTP──▶ subscribers
-listmonk ──webhook (bounce / unsubscribe)──▶ API /api/webhooks/listmonk
+reader, signed in ──subscribe / unsubscribe──▶ API ──▶ listmonk list
+reader, any email ──unsubscribe link─────────▶ listmonk's own page (no sign-in)
+admin ──send──▶ API ──create + start campaign─▶ listmonk ──SMTP──▶ subscribers
+Resend ──bounce / complaint webhook──▶ API /api/webhooks/resend ──▶ listmonk /webhooks/bounce
 ```
 
 ## 1. Run it locally
@@ -27,18 +30,19 @@ Mail: listmonk sends through SMTP. The compose stack already runs Mailpit (http:
 
 ## 2. Create the API user and token
 
-listmonk API users authenticate with a token (listmonk ≥ 2.4):
+listmonk API users authenticate with a token (the blog needs listmonk ≥ 5; tested with 6.2):
 
 1. In listmonk: **Admin → Users → New** (older versions: **Settings → API**).
 2. Type **API**, username e.g. `blog`, give it a role that allows `lists:get_all`, `lists:manage_all`, `subscribers:get_all`,
-   `subscribers:manage`, `campaigns:get_all`, `campaigns:manage_all`, `templates:get` and `templates:manage`.
+   `subscribers:manage`, `campaigns:get_all`, `campaigns:manage_all`, `campaigns:send`, `templates:get`, `templates:manage` and
+   `webhooks:post_bounce`.
 3. Save and **copy the token now** – it is shown once.
 
 The API sends `Authorization: token <user>:<token>`. HTTP basic auth with the same pair is also accepted by listmonk; set
 `LISTMONK_AUTH_SCHEME=basic` if you sit behind something that rewrites the `token` scheme.
 
-Create the mailing list (**Lists → New**, type *private*, opt-in *single* – double opt-in is handled by the blog, see below) and note its numeric
-id. If you skip this the API finds or creates a list called **"Blog newsletter"** by itself.
+Create the mailing list (**Lists → New**, type *private*, opt-in *single* – accounts have a verified address already, see §4) and note its numeric
+id. **Preview and production share one listmonk but need a list each**, so set `LISTMONK_LIST_ID` differently in the two. If you skip this the API finds or creates a list called **"Blog newsletter"** by itself.
 
 ## 3. Environment variables (`apps/api/.env`)
 
@@ -48,7 +52,8 @@ id. If you skip this the API finds or creates a list called **"Blog newsletter"*
 | `LISTMONK_USER` | API user name. |
 | `LISTMONK_API_TOKEN` | API token of that user. |
 | `LISTMONK_LIST_ID` | Numeric id of the list subscribers are added to (optional, see above). |
-| `LISTMONK_WEBHOOK_SECRET` | Shared secret for `POST /api/webhooks/listmonk` (header `x-webhook-secret`). |
+| `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_…`) of the Resend webhook, see §5. |
+| `NEWSLETTER_POSTAL_ADDRESS` | Postal address for the footer of every issue, `\|` between lines. Anti-spam laws (CAN-SPAM) require one; a PO box is fine. |
 | `LISTMONK_AUTH_SCHEME` | `token` (default) or `basic`. |
 | `LISTMONK_TEMPLATE_ID` | Campaign template to use. Default: the API creates a pass-through template `blog-raw` (`{{ template "content" . }}`) so its complete HTML document is not wrapped a second time. |
 | `LISTMONK_FROM_EMAIL` | `from_email` of campaigns, e.g. `Scott <news@example.com>` (default: the listmonk default). |
@@ -57,25 +62,36 @@ id. If you skip this the API finds or creates a list called **"Blog newsletter"*
 
 `GET /api/admin/system` (admin settings page) shows `newsletter: { provider: "listmonk" | "noop", configured }`.
 
-## 4. Double opt-in and sync
+## 4. Subscribing and unsubscribing
 
-* `POST /api/newsletter/subscribe` stores a **pending** subscriber and mails a confirmation link (`SITE_URL/newsletter/confirm?token=…`).
-  Nothing is sent to listmonk yet, so unconfirmed addresses never receive an issue.
-* `POST /api/newsletter/confirm` marks the subscriber **confirmed** and upserts it into the listmonk list (`preconfirm_subscriptions: true`
-  because the blog already did the opt-in). If the address already exists in listmonk (HTTP 409) it is looked up and updated: other lists
-  and attributes are kept, a blocklisted address is re-enabled, and the list is added.
-* Unsubscribing (link in the blog, or listmonk's own `{{ UnsubscribeURL }}` link in every issue) marks the subscriber **unsubscribed** and
-  **blocklists** the address in listmonk. listmonk's own unsubscribe page reaches the blog through the webhook (§5).
-* `POST /api/admin/subscribers/sync` (admin → Subscribers → *Sync*) reconciles both directions and is idempotent and batched:
-  confirmed subscribers are upserted into the list (their listmonk id is stored); unsubscribed subscribers still known to listmonk are blocklisted
-  (and their stored id cleared so the next run skips them). The response is `{ providerConfigured, synced, failed }`. Run it after importing
-  subscribers, after pointing the app at a fresh listmonk, or whenever the two drift apart.
-* Deleting a subscriber in the admin erases it in listmonk too (best effort; a failure is recorded in the audit log, the local row is still removed).
+* `GET|PUT /api/me/subscription` (`{ subscribed }`) reads and changes the signed-in account's membership of the list. Changing it needs a
+  **verified** email address, which is why there is no second confirmation email. Answers: `subscribed`, `not_subscribed`, `blocked` (the address
+  is blocklisted in listmonk after a bounce or complaint; it can only be unblocked there) and `unavailable`.
+* Every issue carries an unsubscribe link and one-click `List-Unsubscribe` headers, both served by listmonk without signing in. They only
+  affect the list the issue was sent to.
+* Deleting an account removes the address from the list, and from listmonk altogether when it is on no other list. If listmonk cannot be reached,
+  readers are asked to try again, so nobody's address is left behind.
 
-## 5. Webhook (bounces / unsubscribes)
+Settings in listmonk that this relies on:
 
-listmonk → **Settings → Bounces → Webhook** (or a custom messenger/webhook) → `POST https://<site>/api/webhooks/listmonk` with header
-`x-webhook-secret: <LISTMONK_WEBHOOK_SECRET>`. The handler lives in the public API (WP B1); it is best effort.
+| Where | Set to |
+| --- | --- |
+| Settings → General → Root URL | listmonk's public URL (unsubscribe links are built from it) |
+| Settings → General → public subscription page | off (sign-up happens on the blog) |
+| Settings → Privacy → Include `List-Unsubscribe` header | on |
+| Settings → Privacy → Allow blocklisting | **off**: a reader who ticks it could not subscribe again from the blog |
+| Settings → Privacy → Allow preferences / export / wiping | off (keeps the page to a single Unsubscribe button) |
+| Settings → Bounces | bounce processing and bounce webhooks on; *hard* 1 → blocklist, *complaint* 1 → blocklist, *soft* → none |
+| Settings → Appearance → Public → Custom CSS | contents of [`docker/listmonk/public.css`](../docker/listmonk/public.css) |
+
+## 5. Bounces and complaints
+
+Mail leaves through Resend, so Resend is what hears about bounces. In Resend: **Webhooks → Add**, endpoint `https://<site>/api/webhooks/resend`, events
+`email.bounced`, `email.complained` and `email.suppressed`; put the signing secret in `RESEND_WEBHOOK_SECRET`. The API checks the signature and
+passes the report on to listmonk, storing nothing itself; listmonk ignores addresses it does not know.
+
+A Resend webhook covers the whole Resend account, so **one webhook on one deployment is enough** for a shared listmonk. On a preview behind Deployment
+Protection append `?x-vercel-protection-bypass=<secret>` to the endpoint URL.
 
 ## 6. Sending, scheduling, statistics
 
@@ -86,7 +102,7 @@ Admin → Newsletters:
    and `{{ MessageURL }}`) is regenerated on every save. Stray `{{` in your text is escaped so it cannot break listmonk's Go templates.
 2. **Preview** (`POST /:id/preview`) – tags replaced by inert links.
 3. **Test** (`POST /:id/test {email}`) – one copy to one address, 5 per minute per admin. listmonk only sends tests to *existing* subscribers, so the
-   address is created in listmonk (without list membership) first.
+   address is created in listmonk (without list membership) first, and the test goes through a temporary draft campaign that is removed again.
 4. **Send** (`POST /:id/send`) – `draft|scheduled|failed → sending → sent|failed`, idempotent: sending a `sent` newsletter returns it unchanged,
    a `sending` one answers 409, two concurrent calls create one campaign. The response is `{ newsletter, provider, warning }`:
    * `provider: "noop"` + warning → nothing delivered, status unchanged (configure listmonk first).
@@ -121,11 +137,11 @@ newsletters; it is safe to call concurrently. On Vercel add to `vercel.json`:
 * Restrict access: the admin UI and API are only needed by you and the blog API. Use a strong admin password, an API user with the minimal role
   (§2), and – where the host allows – private networking or an IP allow-list for the API port.
 * **SMTP**: Settings → SMTP in listmonk. Use a transactional provider (SES, Postmark, Resend SMTP, Mailgun …), authenticate your sending domain (SPF, DKIM,
-  DMARC) and set the from address (`LISTMONK_FROM_EMAIL` or the listmonk default). The blog's own transactional mail (verification, reset, double opt-in)
+  DMARC) and set the from address (`LISTMONK_FROM_EMAIL` or the listmonk default). The blog's own transactional mail (verification, reset)
   uses the separate `MAILER_DRIVER` setting.
-* Set on the Vercel project: `LISTMONK_URL` (public https URL), `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `LISTMONK_WEBHOOK_SECRET`, `CRON_SECRET`.
-* Backups: back up the listmonk database (subscriber lifecycle and campaign history live there; the blog's `subscriber` table is the source of truth
-  for who has *consented*, which is why sync exists).
+* Set on the Vercel project: `LISTMONK_URL` (public https URL), `LISTMONK_USER`, `LISTMONK_API_TOKEN`, `LISTMONK_LIST_ID`, `RESEND_WEBHOOK_SECRET`, `NEWSLETTER_POSTAL_ADDRESS`, `CRON_SECRET`.
+* Backups: back up the listmonk database. It is the only copy of the subscriber list.
+* listmonk has to be running for readers to subscribe or unsubscribe and for unsubscribe links to work, so the host must not pause it when idle or out of credit.
 
 ## 8. Testing
 

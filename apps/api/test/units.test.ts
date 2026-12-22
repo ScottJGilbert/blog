@@ -15,7 +15,7 @@ import { createLogger } from "../src/logger";
 import { createErrorHandler, notFoundHandler } from "../src/middleware/error-handler";
 import { createRateLimiters } from "../src/middleware/rate-limit";
 import { DisabledProvider, EmbeddingsDisabledError, OpenAICompatibleProvider, EMBEDDING_DIMENSIONS, truncateForEmbedding } from "../src/services/embeddings";
-import { ConsoleMailer, MemoryMailer, ResendMailer, createMailer, extractLinks, newsletterConfirmEmail, resetPasswordEmail, verifyEmail } from "../src/services/mailer";
+import { ConsoleMailer, MemoryMailer, ResendMailer, createMailer, extractLinks, resetPasswordEmail, verifyEmail } from "../src/services/mailer";
 import { NoopProvider } from "../src/services/newsletter";
 import { LocalStorage, createStorage } from "../src/services/storage";
 
@@ -154,7 +154,7 @@ describe("mailer", () => {
   it("templates produce subject, html and text", () => {
     for (const r of [
       resetPasswordEmail({ siteName: "S", name: "N", url: "https://x.test/r" }),
-      newsletterConfirmEmail({ siteName: "S", url: "https://x.test/c?token=1", unsubscribeUrl: "https://x.test/u" }),
+      verifyEmail({ siteName: "S", name: "N", url: "https://x.test/v" }),
     ]) {
       expect(r.subject).toBeTruthy();
       expect(r.html).toContain("https://x.test/");
@@ -281,8 +281,9 @@ describe("revalidate + newsletter noop + crypto", () => {
 
   it("noop newsletter provider satisfies the interface", async () => {
     const n = new NoopProvider();
-    expect(await n.upsertSubscriber("a@b.c")).toEqual({ externalId: "noop" });
-    await n.removeSubscriber("a@b.c");
+    await n.subscribe("a@b.c");
+    expect(await n.subscriptionStatus("a@b.c")).toBe("not_subscribed");
+    await n.unsubscribe("a@b.c");
     expect((await n.sendCampaign({ subject: "s", html: "h", name: "n" })).campaignId).toBe("noop");
     await n.testCampaign({ html: "h", subject: "s", to: "a@b.c" });
     expect(await n.campaignStats("noop")).toMatchObject({ sent: 0 });

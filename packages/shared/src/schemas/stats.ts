@@ -7,7 +7,8 @@ export const StatsSchema = z.object({
   posts: z.object({ published: count, draft: count, scheduled: count }),
   comments: z.object({ total: count, reported: count }),
   users: z.object({ total: count, admins: count }),
-  subscribers: z.object({ confirmed: count, pending: count }),
+  /** null when listmonk (the only subscriber store) is not configured or did not answer */
+  subscribers: z.object({ total: count.nullable() }),
   recentPosts: z.array(
     z.object({
       id: UuidSchema,
@@ -46,7 +47,14 @@ export const SystemInfoSchema = z.object({
   /** storage driver in use: local | vercel-blob | memory */
   storage: z.string(),
   embeddings: z.object({ enabled: z.boolean(), model: z.string() }),
-  newsletter: z.object({ provider: z.enum(["listmonk", "noop"]), configured: z.boolean() }),
+  newsletter: z.object({
+    provider: z.enum(["listmonk", "noop"]),
+    configured: z.boolean(),
+    /** a postal address is printed in the footer of every newsletter (NEWSLETTER_POSTAL_ADDRESS) */
+    postalAddress: z.boolean(),
+    /** Resend bounce/complaint events are accepted (RESEND_WEBHOOK_SECRET) */
+    bounceWebhook: z.boolean(),
+  }),
   version: z.string(),
 });
 

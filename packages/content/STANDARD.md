@@ -462,7 +462,7 @@ Violations are *warnings* (`misplaced-node`), not errors. Renderers MUST still r
 | Target | For | Output |
 | --- | --- | --- |
 | `web` | public site, admin preview | Class names of the editor's `ViewerTheme.css`, allowlisted inline styles, `<details>`, lazy iframes, KaTeX. Zero client JavaScript. |
-| `email` | newsletters (listmonk campaign HTML) | **No dependence on classes or `<style>`**: every element carries the inline styles it needs; layout via tables; no iframes/details/scripts/KaTeX; URLs absolute; wrap in a 600 px table (`wrapEmailHtml`). |
+| `email` | newsletters (listmonk campaign HTML) | **No dependence on classes or `<style>`**: every element carries the inline styles it needs; layout via tables (their cells carry the one class, `email-col`, that `wrapEmailHtml` uses to stack columns on phones); no fixed pixel widths, too-wide tables scroll; no iframes/details/scripts/KaTeX; URLs absolute; wrap in a 600 px table (`wrapEmailHtml`). |
 | `rss` | `feed.xml`, full-content `<content:encoded>` | Semantic HTML, no classes, no `id`s, no inline styles (except `max-width` on images), absolute URLs, no scripts/iframes. |
 
 Output is an HTML **fragment** (no `<html>`/`<body>`). For `web`, wrap it in a container of your choice; the class names are global.

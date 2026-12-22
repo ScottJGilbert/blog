@@ -1,5 +1,5 @@
 import type { Logger } from "../../logger";
-import type { CampaignStats, NewsletterProvider, TestCampaignInput } from "./provider";
+import { SubscriberBlockedError, type BounceReport, type CampaignStats, type NewsletterProvider, type TestCampaignInput } from "./provider";
 
 /**
  * listmonk REST client + `NewsletterProvider` (https://listmonk.app/docs/apis/apis/).
@@ -66,11 +66,19 @@ interface Envelope<T> {
 interface LmSubscriber {
   id: number;
   email: string;
-  name: string;
   status?: string;
-  attribs?: Record<string, unknown>;
-  lists?: Array<{ id: number }>;
+  lists?: Array<{ id: number; subscription_status?: string }>;
 }
+interface RequestOptions {
+  query?: Record<string, string | number>;
+  body?: unknown;
+  /** override of the provider-wide defaults for this request */
+  timeoutMs?: number;
+  retries?: number;
+}
+/** Reads a page is waiting for: answer or give up quickly instead of retrying for half a minute. */
+const INTERACTIVE = { timeoutMs: 5_000, retries: 0 } as const;
+
 interface LmCampaign {
   id: number;
   name?: string;
@@ -88,7 +96,6 @@ interface LmCampaign {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const sqlString = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /** Errors raised before the request left the machine: safe to retry even a POST. */
 function neverReachedServer(err: unknown): boolean {
@@ -121,10 +128,10 @@ export class ListmonkProvider implements NewsletterProvider {
   }
 
   // ----- transport ----------------------------------------------------------------------------------------------
-  private async request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, o: { query?: Record<string, string | number>; body?: unknown } = {}): Promise<T> {
+  private async request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, o: RequestOptions = {}): Promise<T> {
     const qs = o.query ? `?${new URLSearchParams(Object.entries(o.query).map(([k, v]): [string, string] => [k, String(v)])).toString()}` : "";
     const url = `${this.base}${path}${qs}`;
-    const attempts = this.opts.retries + 1;
+    const attempts = (o.retries ?? this.opts.retries) + 1;
     let lastError: ListmonkError | undefined;
 
     for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -138,7 +145,7 @@ export class ListmonkProvider implements NewsletterProvider {
             ...(o.body !== undefined ? { "content-type": "application/json" } : {}),
           },
           body: o.body !== undefined ? JSON.stringify(o.body) : undefined,
-          signal: AbortSignal.timeout(this.opts.timeoutMs),
+          signal: AbortSignal.timeout(o.timeoutMs ?? this.opts.timeoutMs),
         });
         const text = await res.text();
         let json: unknown;
@@ -169,7 +176,7 @@ export class ListmonkProvider implements NewsletterProvider {
     throw lastError!;
   }
 
-  private async data<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, o: { query?: Record<string, string | number>; body?: unknown } = {}): Promise<T> {
+  private async data<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, o: RequestOptions = {}): Promise<T> {
     const env = await this.request<Envelope<T> | undefined>(method, path, o);
     if (!env || typeof env !== "object" || !("data" in env)) throw new ListmonkError("protocol", `listmonk ${method} ${path} returned an unexpected response`);
     return env.data;
@@ -217,61 +224,78 @@ export class ListmonkProvider implements NewsletterProvider {
   }
 
   // ----- subscribers --------------------------------------------------------------------------------------------
-  private async findByEmail(email: string): Promise<LmSubscriber | null> {
+  /**
+   * `search` (listmonk 5+) is a case-insensitive regular expression over name and e-mail and, unlike `query`, needs no
+   * permission to run SQL. Escape the address, then keep only the exact match.
+   */
+  private async findByEmail(email: string, o: RequestOptions = {}): Promise<LmSubscriber | null> {
+    const wanted = email.trim().toLowerCase();
     const res = await this.data<{ results: LmSubscriber[] }>("GET", "/api/subscribers", {
-      query: { query: `LOWER(subscribers.email) = ${sqlString(email.trim().toLowerCase())}`, per_page: 5 },
+      ...o,
+      query: { search: `^${wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, per_page: 50 },
     });
-    return res.results?.find((s) => s.email.toLowerCase() === email.trim().toLowerCase()) ?? null;
+    return res.results?.find((s) => s.email.toLowerCase() === wanted) ?? null;
   }
 
-  private async resolveSubscriberId(idOrEmail: string): Promise<number | null> {
-    if (/^\d+$/.test(idOrEmail)) return Number(idOrEmail);
-    return (await this.findByEmail(idOrEmail))?.id ?? null;
+  async subscriptionStatus(email: string): Promise<"subscribed" | "not_subscribed" | "blocked"> {
+    const [listId, sub] = await Promise.all([this.ensureList(), this.findByEmail(email, INTERACTIVE)]);
+    if (sub?.status === "blocklisted") return "blocked";
+    const membership = sub?.lists?.find((l) => l.id === listId);
+    return membership && membership.subscription_status !== "unsubscribed" ? "subscribed" : "not_subscribed";
   }
 
-  async upsertSubscriber(email: string, name?: string): Promise<{ externalId: string }> {
+  private async setMembership(id: number, listId: number, action: "add" | "remove" | "unsubscribe"): Promise<void> {
+    await this.data("PUT", "/api/subscribers/lists", { body: { ids: [id], action, target_list_ids: [listId], ...(action === "add" ? { status: "confirmed" } : {}) } });
+  }
+
+  async subscribe(email: string, name?: string): Promise<void> {
     const listId = await this.ensureList();
-    const displayName = name?.trim() || email.split("@")[0] || email;
     try {
-      const created = await this.data<{ id: number }>("POST", "/api/subscribers", {
-        body: { email, name: displayName, status: "enabled", lists: [listId], preconfirm_subscriptions: true },
+      await this.data("POST", "/api/subscribers", {
+        body: { email, name: name?.trim() || email.split("@")[0] || email, status: "enabled", lists: [listId], preconfirm_subscriptions: true },
       });
-      return { externalId: String(created.id) };
+      return;
     } catch (err) {
       if (!(err instanceof ListmonkError) || !err.isConflict) throw err;
     }
-    // e-mail already exists (409): look it up and update it, keeping its other lists/attributes, re-enabling it if blocklisted
+    // The address is known (409): subscribed before, on another list, or a test recipient. Updating the subscriber would keep an
+    // earlier "unsubscribed" on our list; managing the membership overwrites it.
     const existing = await this.findByEmail(email);
     if (!existing) throw new ListmonkError("protocol", "listmonk reported the subscriber exists but it could not be found");
-    const lists = [...new Set([...(existing.lists ?? []).map((l) => l.id), listId])];
-    await this.data("PUT", `/api/subscribers/${existing.id}`, {
-      body: { email: existing.email, name: existing.name?.trim() || displayName, status: "enabled", lists, attribs: existing.attribs ?? {}, preconfirm_subscriptions: true },
-    });
-    return { externalId: String(existing.id) };
+    if (existing.status === "blocklisted") throw new SubscriberBlockedError("The address is blocklisted in listmonk");
+    await this.setMembership(existing.id, listId, "add");
   }
 
-  /** Blocklist (so no further campaign reaches the address). Unknown subscribers are ignored. */
-  async removeSubscriber(externalIdOrEmail: string): Promise<void> {
-    const id = await this.resolveSubscriberId(externalIdOrEmail);
-    if (id === null) return;
+  /** Per list: the same listmonk can serve the preview site and the production site. */
+  async unsubscribe(email: string): Promise<void> {
+    const [listId, sub] = await Promise.all([this.ensureList(), this.findByEmail(email)]);
+    if (sub?.lists?.some((l) => l.id === listId)) await this.setMembership(sub.id, listId, "unsubscribe");
+  }
+
+  async eraseSubscriber(email: string): Promise<void> {
+    const [listId, sub] = await Promise.all([this.ensureList(), this.findByEmail(email)]);
+    if (!sub) return;
+    if (sub.lists?.some((l) => l.id !== listId)) return this.setMembership(sub.id, listId, "remove");
     try {
-      await this.data("PUT", `/api/subscribers/${id}/blocklist`);
+      await this.request("DELETE", `/api/subscribers/${sub.id}`);
     } catch (err) {
-      if (err instanceof ListmonkError && err.isNotFound) return;
-      throw err;
+      if (!(err instanceof ListmonkError) || !err.isNotFound) throw err;
     }
   }
 
-  /** Hard delete (right to erasure). Unknown subscribers are ignored. */
-  async deleteSubscriber(externalIdOrEmail: string): Promise<void> {
-    const id = await this.resolveSubscriberId(externalIdOrEmail);
-    if (id === null) return;
-    try {
-      await this.request("DELETE", `/api/subscribers/${id}`);
-    } catch (err) {
-      if (err instanceof ListmonkError && err.isNotFound) return;
-      throw err;
-    }
+  /** The `subscriber_count` of a list is a cached figure; the total of a subscriber listing is counted afresh. */
+  async subscriberCount(): Promise<number> {
+    const query = { list_id: await this.ensureList(), subscription_status: "confirmed", per_page: 1 };
+    return (await this.data<{ total: number }>("GET", "/api/subscribers", { ...INTERACTIVE, query })).total;
+  }
+
+  async manageUrl(): Promise<string> {
+    return `${this.base}/admin/subscribers/lists/${await this.ensureList()}`;
+  }
+
+  /** What happens next (blocklist after N bounces) is decided by listmonk's own bounce settings. */
+  async recordBounce(report: BounceReport): Promise<void> {
+    await this.data("POST", "/webhooks/bounce", { body: { email: report.email, type: report.type, source: "resend", created_at: report.at.toISOString() } });
   }
 
   // ----- campaigns ----------------------------------------------------------------------------------------------
@@ -317,16 +341,22 @@ export class ListmonkProvider implements NewsletterProvider {
     } catch (err) {
       if (!(err instanceof ListmonkError) || !err.isConflict) throw err;
     }
-    let payload: Record<string, unknown>;
-    let id = 0;
     if (input.campaignId) {
       const c = await this.data<LmCampaign>("GET", `/api/campaigns/${encodeURIComponent(input.campaignId)}`);
-      id = c.id;
-      payload = this.campaignPayload({ name: c.name ?? "Test", subject: input.subject || c.subject || "Test", html: c.body ?? "" }, listId, c.template_id ?? templateId);
-    } else {
-      payload = this.campaignPayload({ name: `Test: ${input.subject}`.slice(0, 200), subject: input.subject, html: input.html ?? "" }, listId, templateId);
+      const payload = this.campaignPayload({ name: c.name ?? "Test", subject: input.subject || c.subject || "Test", html: c.body ?? "" }, listId, c.template_id ?? templateId);
+      await this.data("POST", `/api/campaigns/${c.id}/test`, { body: { ...payload, subscribers: [input.to] } });
+      return;
     }
-    await this.data("POST", `/api/campaigns/${id}/test`, { body: { ...payload, subscribers: [input.to] } });
+    // listmonk can only test a stored campaign: store a draft (never started), test it, remove it
+    const payload = this.campaignPayload({ name: `Test: ${input.subject}`.slice(0, 200), subject: input.subject, html: input.html ?? "" }, listId, templateId);
+    const draft = await this.data<{ id: number }>("POST", "/api/campaigns", { body: payload });
+    try {
+      await this.data("POST", `/api/campaigns/${draft.id}/test`, { body: { ...payload, subscribers: [input.to] } });
+    } finally {
+      await this.request("DELETE", `/api/campaigns/${draft.id}`).catch((err: unknown) => {
+        this.logger?.warn({ err: err instanceof Error ? err.message : String(err), campaignId: draft.id }, "listmonk: a test draft could not be removed");
+      });
+    }
   }
 
   async campaignStats(campaignId: string): Promise<CampaignStats> {

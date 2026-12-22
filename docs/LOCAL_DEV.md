@@ -24,7 +24,7 @@ docker compose down                            # stop (keep data)   |   docker c
 | http://localhost:3000 | public site |
 | http://localhost:3000/admin | admin (`admin@example.com` / `admin-password-123`, seeded; `reader@example.com` / `reader-password-123` for the reader flow) |
 | http://localhost:3000/api/health | API health (`/api/v1/openapi.json` for the external API) |
-| http://localhost:8025 | Mailpit inbox: verification, password-reset and newsletter-confirmation emails |
+| http://localhost:8025 | Mailpit inbox: verification and password-reset emails |
 | http://localhost:9000 | listmonk (profile `newsletters`; `admin` / `listmonk-admin`) |
 | localhost:5432 | Postgres `blog` / `blog` / `blog` (and `blog_test` for the API test suite) |
 

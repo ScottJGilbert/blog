@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { ListmonkError, ListmonkProvider } from "../../src/services/newsletter";
+import { ListmonkError, ListmonkProvider, SubscriberBlockedError } from "../../src/services/newsletter";
 import { createNewsletterProvider, NoopProvider } from "../../src/services/newsletter";
 import { loadConfig } from "../../src/config";
 import { createLogger } from "../../src/logger";
@@ -19,16 +19,16 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("authentication", () => {
   it("sends `Authorization: token user:token` by default and basic auth when configured", async () => {
-    await make({ listId: "1" }).upsertSubscriber("a@example.com");
+    await make({ listId: "1" }).subscribe("a@example.com");
     expect(lm.requests[0]!.headers.authorization).toBe("token blog:test-token");
     lm.requests.length = 0;
-    await make({ listId: "1" }, { authScheme: "basic" }).upsertSubscriber("b@example.com");
+    await make({ listId: "1" }, { authScheme: "basic" }).subscribe("b@example.com");
     expect(lm.requests[0]!.headers.authorization).toBe(`Basic ${Buffer.from("blog:test-token").toString("base64")}`);
   });
 
   it("bad credentials → ListmonkError(403), no retries, and the secret never appears in the message", async () => {
     const p = new ListmonkProvider({ url: lm.url, user: "blog", apiToken: "WRONG-SECRET-TOKEN", listId: "1" }, logger, fetch, { backoffMs: 1 });
-    const err = await p.upsertSubscriber("a@example.com").catch((e) => e);
+    const err = await p.subscribe("a@example.com").catch((e) => e);
     expect(err).toBeInstanceOf(ListmonkError);
     expect(err.status).toBe(403);
     expect(String(err.message)).not.toContain("WRONG-SECRET-TOKEN");
@@ -38,69 +38,102 @@ describe("authentication", () => {
 
 describe("lists", () => {
   it("uses LISTMONK_LIST_ID when numeric without touching /api/lists", async () => {
-    await make({ listId: "7" }).upsertSubscriber("a@example.com");
+    await make({ listId: "7" }).subscribe("a@example.com");
     expect(lm.count("GET /api/lists")).toBe(0);
     expect(lm.requests.find((r) => r.method === "POST")!.body.lists).toEqual([7]);
   });
 
   it("finds or creates the managed list when no id is configured, once", async () => {
     const p = make();
-    await p.upsertSubscriber("a@example.com");
-    await p.upsertSubscriber("b@example.com");
+    await p.subscribe("a@example.com");
+    await p.subscribe("b@example.com");
     expect(lm.lists).toHaveLength(1);
     expect(lm.lists[0]).toMatchObject({ name: "Blog newsletter", type: "private" });
     expect(lm.count("POST /api/lists")).toBe(1);
     // a new provider instance finds the existing list instead of creating another
-    await make().upsertSubscriber("c@example.com");
+    await make().subscribe("c@example.com");
     expect(lm.lists).toHaveLength(1);
   });
 });
 
 describe("subscribers", () => {
-  it("creates a subscriber confirmed on the list and returns its numeric id as string", async () => {
-    const { externalId } = await make({ listId: "1" }).upsertSubscriber("New@Example.com", "New Person");
-    expect(externalId).toBe("1");
-    const body = lm.requests.find((r) => r.method === "POST")!.body;
-    expect(body).toMatchObject({ email: "New@Example.com", name: "New Person", status: "enabled", lists: [1], preconfirm_subscriptions: true });
-    expect(lm.subscribers[0]).toMatchObject({ email: "new@example.com", status: "enabled" });
-  });
+  const other = { id: 9, name: "other", subscription_status: "confirmed" };
+  const person = (id: number, email: string, o: Partial<FakeListmonk["subscribers"][number]> = {}) =>
+    lm.subscribers.push({ id, email, name: "Somebody", status: "enabled", attribs: {}, lists: [], ...o });
+  const on = (status: string) => ({ id: 1, name: "ours", subscription_status: status });
 
-  it("handles 409 (exists): looks up and PUTs, keeping other lists and re-enabling a blocklisted one", async () => {
-    lm.subscribers.push({ id: 5, email: "old@example.com", name: "Old Name", status: "blocklisted", attribs: { plan: "x" }, lists: [{ id: 9, name: "other", subscription_status: "confirmed" }] });
-    const { externalId } = await make({ listId: "1" }).upsertSubscriber("OLD@example.com", "Ignored Name");
-    expect(externalId).toBe("5");
-    const put = lm.requests.find((r) => r.method === "PUT")!;
-    expect(put.path).toBe("/api/subscribers/5");
-    expect(put.body).toMatchObject({ status: "enabled", name: "Old Name", attribs: { plan: "x" }, preconfirm_subscriptions: true });
-    expect([...put.body.lists].sort()).toEqual([1, 9]);
-    expect(lm.subscribers[0]!.status).toBe("enabled");
-  });
-
-  it("escapes quotes in the lookup query", async () => {
-    lm.subscribers.push({ id: 1, email: "o'brien@example.com", name: "OB", status: "enabled", attribs: {}, lists: [] });
-    const { externalId } = await make({ listId: "1" }).upsertSubscriber("o'brien@example.com");
-    expect(externalId).toBe("1");
-  });
-
-  it("removeSubscriber blocklists by id or email; unknown is a no-op", async () => {
+  it("creates a new subscriber confirmed on the list", async () => {
     const p = make({ listId: "1" });
-    await p.upsertSubscriber("a@example.com");
-    await p.upsertSubscriber("b@example.com");
-    await p.removeSubscriber("1");
-    await p.removeSubscriber("B@example.com");
-    expect(lm.subscribers.map((s) => s.status)).toEqual(["blocklisted", "blocklisted"]);
-    await expect(p.removeSubscriber("nobody@example.com")).resolves.toBeUndefined();
-    await expect(p.removeSubscriber("999")).resolves.toBeUndefined();
+    await p.subscribe("New@Example.com", "New Person");
+    expect(lm.requests.find((r) => r.method === "POST")!.body).toMatchObject({ name: "New Person", status: "enabled", lists: [1], preconfirm_subscriptions: true });
+    expect(await p.subscriptionStatus("new@example.com")).toBe("subscribed");
   });
 
-  it("deleteSubscriber erases by id or email", async () => {
+  it("an address listmonk already knows joins our list and keeps its others", async () => {
+    person(5, "old@example.com", { lists: [other] });
     const p = make({ listId: "1" });
-    await p.upsertSubscriber("a@example.com");
-    await p.upsertSubscriber("b@example.com");
-    await p.deleteSubscriber("1");
-    await p.deleteSubscriber("b@example.com");
-    expect(lm.subscribers).toHaveLength(0);
-    await expect(p.deleteSubscriber("ghost@example.com")).resolves.toBeUndefined();
+    expect(await p.subscriptionStatus("old@example.com")).toBe("not_subscribed");
+    await p.subscribe("OLD@example.com");
+    expect(lm.subscribers[0]!.lists).toEqual([other, expect.objectContaining({ id: 1, subscription_status: "confirmed" })]);
+  });
+
+  it("someone who unsubscribed can subscribe again", async () => {
+    const p = make({ listId: "1" });
+    await p.subscribe("back@example.com");
+    await p.unsubscribe("back@example.com");
+    expect(await p.subscriptionStatus("back@example.com")).toBe("not_subscribed");
+    await p.subscribe("back@example.com");
+    expect(await p.subscriptionStatus("back@example.com")).toBe("subscribed");
+  });
+
+  it("unsubscribing touches our list only and never blocklists", async () => {
+    person(5, "a@example.com", { lists: [other, on("confirmed")] });
+    await make({ listId: "1" }).unsubscribe("a@example.com");
+    expect(lm.subscribers[0]).toMatchObject({ status: "enabled", lists: [other, on("unsubscribed")] });
+    await expect(make({ listId: "1" }).unsubscribe("nobody@example.com")).resolves.toBeUndefined();
+  });
+
+  it("a blocklisted address is reported as blocked and not re-enabled", async () => {
+    person(5, "bad@example.com", { status: "blocklisted", lists: [on("unsubscribed")] });
+    const p = make({ listId: "1" });
+    expect(await p.subscriptionStatus("bad@example.com")).toBe("blocked");
+    await expect(p.subscribe("bad@example.com")).rejects.toBeInstanceOf(SubscriberBlockedError);
+    expect(lm.subscribers[0]!.status).toBe("blocklisted");
+  });
+
+  it("finds exactly the address asked for, whatever characters it has", async () => {
+    person(1, "axb+news@example.com", { lists: [on("confirmed")] });
+    person(2, "o'brien@example.com", { lists: [on("confirmed")] });
+    person(3, "someone@example.com", { name: "a.b+news@example.com", lists: [on("confirmed")] });
+    const p = make({ listId: "1" });
+    expect(await p.subscriptionStatus("a.b+news@example.com")).toBe("not_subscribed");
+    expect(await p.subscriptionStatus("axb+news@example.com")).toBe("subscribed");
+    expect(await p.subscriptionStatus("o'brien@example.com")).toBe("subscribed");
+  });
+
+  it("erasing deletes the subscriber, unless another list still needs it", async () => {
+    person(1, "only@example.com", { lists: [on("confirmed")] });
+    person(2, "both@example.com", { lists: [other, on("confirmed")] });
+    const p = make({ listId: "1" });
+    await p.eraseSubscriber("only@example.com");
+    await p.eraseSubscriber("both@example.com");
+    await p.eraseSubscriber("ghost@example.com");
+    expect(lm.subscribers).toEqual([expect.objectContaining({ email: "both@example.com", lists: [other] })]);
+  });
+
+  it("counts the people a campaign would reach and links to the list", async () => {
+    person(1, "a@example.com", { lists: [on("confirmed")] });
+    person(2, "b@example.com", { lists: [on("unsubscribed")] });
+    person(3, "c@example.com", { lists: [other] });
+    const p = make({ listId: "1" });
+    expect(await p.subscriberCount()).toBe(1);
+    expect(await p.manageUrl()).toBe(`${lm.url}/admin/subscribers/lists/1`);
+  });
+
+  it("a page waiting for a status gets an error after one attempt", async () => {
+    lm.failNext("GET /api/subscribers", 500, 3);
+    await expect(make({ listId: "1" }).subscriptionStatus("a@example.com")).rejects.toMatchObject({ status: 500 });
+    expect(lm.count("GET /api/subscribers")).toBe(1);
   });
 });
 
@@ -137,11 +170,12 @@ describe("campaigns", () => {
     expect(lm.campaigns).toHaveLength(1);
   });
 
-  it("test send: ensures the recipient exists (no list), then posts to /test with the html", async () => {
+  it("test send: ensures the recipient exists (no list), then tests a temporary draft", async () => {
     await make({ listId: "1" }).testCampaign({ subject: "[Test] Hi", to: "me@example.com", html: "<p>body</p>" });
     expect(lm.subscribers).toEqual([expect.objectContaining({ email: "me@example.com", lists: [] })]);
     expect(lm.tests).toHaveLength(1);
-    expect(lm.tests[0]).toMatchObject({ campaignId: 0, subscribers: ["me@example.com"] });
+    expect(lm.tests[0]).toMatchObject({ campaignId: 1, subscribers: ["me@example.com"] });
+    expect(lm.campaigns).toHaveLength(0); // the draft it needs is removed again
     expect(lm.tests[0]!.body).toMatchObject({ subject: "[Test] Hi", body: "<p>body</p>", content_type: "html" });
     // an existing subscriber (409) is fine
     await make({ listId: "1" }).testCampaign({ subject: "again", to: "me@example.com", html: "<p>b</p>" });
@@ -168,7 +202,7 @@ describe("campaigns", () => {
 describe("resilience", () => {
   it("retries idempotent requests on 5xx with backoff, then succeeds", async () => {
     const p = make({ listId: "1" }, { retries: 2 });
-    await p.upsertSubscriber("a@example.com");
+    await p.subscribe("a@example.com");
     lm.failNext("GET /api/campaigns/", 503, 2);
     await p.sendCampaign({ name: "n", subject: "s", html: "x" });
     lm.setCampaignStats(1, { sent: 1 });

@@ -2,7 +2,7 @@ import { and, apiKey, auditLog, comment, commentReport, eq } from "@blog/db";
 import { AdminCommentSchema, ApiKeyCreatedSchema, ApiKeySchema, StatsSchema, SystemInfoSchema } from "@blog/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildTestApp, createUser, type TestApp } from "../helpers";
-import { API, adminSession, auditActions, insertComment, insertPost, insertReport, insertSubscriber, type Admin } from "./helpers";
+import { API, adminSession, auditActions, insertComment, insertPost, insertReport, type Admin } from "./helpers";
 import { API_KEY_FORMAT } from "../../src/services/admin/api-keys";
 import { sha256Hex } from "../../src/lib/crypto";
 
@@ -131,15 +131,12 @@ describe("stats / system / reindex", () => {
     const c = await insertComment(t, pub.id, u.id, { body: "x".repeat(300) });
     await insertComment(t, pub.id, null, { body: "anon" });
     await insertReport(t, c.id, admin.user.id);
-    await insertSubscriber(t, { email: "a@x.com", status: "confirmed" });
-    await insertSubscriber(t, { email: "b@x.com", status: "pending" });
-    await insertSubscriber(t, { email: "c@x.com", status: "unsubscribed" });
     const res = await admin.agent.get(`${API}/stats`).expect(200);
     const s = StatsSchema.parse(res.body.data);
     expect(s.posts).toEqual({ published: 1, draft: 2, scheduled: 1 });
     expect(s.comments).toEqual({ total: 2, reported: 1 });
     expect(s.users).toEqual({ total: 2, admins: 1 });
-    expect(s.subscribers).toEqual({ confirmed: 1, pending: 1 });
+    expect(s.subscribers).toEqual({ total: null });
     expect(s.recentPosts).toHaveLength(4);
     expect(s.recentComments).toHaveLength(2);
     expect(s.recentComments.find((x) => x.authorName === "Deleted user")).toBeTruthy();
@@ -158,7 +155,7 @@ describe("stats / system / reindex", () => {
       mailer: "memory",
       storage: "memory",
       embeddings: { enabled: false, model: expect.any(String) },
-      newsletter: { provider: "noop", configured: false },
+      newsletter: { provider: "noop", configured: false, postalAddress: false, bounceWebhook: false },
       version: expect.any(String),
     });
   });

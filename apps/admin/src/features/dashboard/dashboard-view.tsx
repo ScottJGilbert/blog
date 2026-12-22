@@ -74,8 +74,8 @@ export function DashboardView() {
                 />
                 <StatCard
                   label="Subscribers"
-                  value={data.subscribers.confirmed}
-                  hint={`${data.subscribers.pending} pending confirmation`}
+                  value={data.subscribers.total ?? "—"}
+                  hint={data.subscribers.total === null ? "Listmonk isn’t answering or set up" : "On the newsletter list"}
                   icon={<LuMail className="size-5" />}
                   href="/subscribers"
                 />

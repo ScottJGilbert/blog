@@ -36,6 +36,13 @@
       "when": 1794373448622,
       "tag": "0004_cookbook_section",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797899984255,
+      "tag": "0005_drop_subscriber",
+      "breakpoints": true
     }
   ]
 }

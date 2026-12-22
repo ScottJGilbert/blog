@@ -203,14 +203,13 @@ describe("profile fields written through Better Auth are normalised", () => {
 });
 
 describe("client data the database cannot store is a 4xx, never a 500", () => {
-  it("NUL bytes in a comment report, a subscription source and an admin post", async () => {
+  it("NUL bytes in a comment report and an admin post", async () => {
     const admin = await signUpAndSignIn(t, { role: "admin" });
     const reader = await signUpAndSignIn(t);
     const created = await admin.agent.post(`${API}/posts`).send({ title: "Hello", section: "personal", tags: [], content: doc("body text here"), status: "published" }).expect(201);
     const c = await reader.agent.post(`/api/posts/${created.body.data.slug}/comments`).send({ body: "first" }).expect(201);
     const other = await signUpAndSignIn(t);
     expect((await other.agent.post(`/api/comments/${c.body.data.id}/report`).send({ reason: "spam\u0000spam" })).status).toBe(400);
-    expect((await anonAgent(t).post("/api/newsletter/subscribe").send({ email: "n@example.com", source: "a\u0000b" })).status).toBe(400);
     expect((await admin.agent.post(`${API}/posts`).send({ title: "T\u0000", section: "personal", tags: [], content: doc("x") })).status).toBe(400);
     expect((await admin.agent.post(`${API}/posts`).send({ title: "T", section: "personal", tags: [], content: doc("a\u0000b") })).status).toBe(400);
   });
@@ -639,35 +638,9 @@ describe("api keys", () => {
 });
 
 describe("tokens", () => {
-  it("newsletter confirm / unsubscribe tokens: 256-bit random, constant-time-safe lookups, confirm expires after 7 days", async () => {
-    const { subscribers } = await import("@blog/db").then((m) => ({ subscribers: m.subscriber }));
-    await anonAgent(t).post("/api/newsletter/subscribe").send({ email: "tok@example.com" }).expect(202);
-    const [row] = await t.db.select().from(subscribers).where(eq(subscribers.email, "tok@example.com"));
-    expect(row!.confirmToken).toMatch(/^[0-9a-z]+\.[A-Za-z0-9_-]{43}$/);
-    expect(row!.unsubscribeToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
-    // near-miss tokens (same prefix / one char off) are plain 400s
-    const near = row!.confirmToken!.slice(0, -1) + (row!.confirmToken!.endsWith("A") ? "B" : "A");
-    await anonAgent(t).post("/api/newsletter/confirm").send({ token: near }).expect(400);
-    await anonAgent(t).post("/api/newsletter/unsubscribe").send({ token: row!.unsubscribeToken!.slice(0, -1) + "x" }).expect(404);
-    // expiry: an 8-day-old token is rejected
-    const late = await buildTestApp({ deps: { now: () => new Date(Date.now() + 8 * 86_400_000) } });
+  it("cron secret: wrong, missing, prefix and different-length values are all 401", async () => {
+    const hooked = await buildTestApp({ env: { CRON_SECRET: "cron-cron-cron-cron-1234" } });
     try {
-      await late.db.insert(subscribers).values({ email: "old@example.com", status: "pending", confirmToken: row!.confirmToken!.replace(/^[^.]+/, "x"), unsubscribeToken: "u".repeat(43) });
-      await anonAgent(late).post("/api/newsletter/confirm").send({ token: row!.confirmToken!.replace(/^[^.]+/, "x") }).expect(400);
-    } finally {
-      await late.close();
-    }
-  });
-
-  it("webhook and cron secrets: wrong, missing, prefix and different-length values are all 401", async () => {
-    const hooked = await buildTestApp({ env: { LISTMONK_WEBHOOK_SECRET: "s3cret-s3cret-s3cret", CRON_SECRET: "cron-cron-cron-cron-1234" } });
-    try {
-      for (const header of [undefined, "", "s3cret", "s3cret-s3cret-s3cret-", "S3CRET-S3CRET-S3CRET", "x".repeat(10_000)]) {
-        const r = request(hooked.app).post("/api/webhooks/listmonk").send({ event: "unsubscribe", email: "a@example.com" });
-        if (header !== undefined) r.set("x-webhook-secret", header);
-        expect((await r).status, `webhook ${header?.slice(0, 12)}`).toBe(401);
-      }
-      await request(hooked.app).post("/api/webhooks/listmonk").set("x-webhook-secret", "s3cret-s3cret-s3cret").send({ event: "unsubscribe", email: "a@example.com" }).expect(200);
       for (const auth of [undefined, "Bearer ", "Bearer cron", "Bearer cron-cron-cron-cron-12345", "cron-cron-cron-cron-1234", "Basic Y3Jvbg=="]) {
         for (const method of ["get", "post"] as const) {
           const r = request(hooked.app)[method]("/api/cron/publish-scheduled");

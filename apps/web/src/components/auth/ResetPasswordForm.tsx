@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { FormStatus } from "@/components/ui/Field";
 import { authErrorMessage, getAuthClient } from "@/lib/auth-client";
+import { markSignedOut } from "@/lib/auth-store";
 import { linkClass } from "./AuthCard";
 import { PASSWORD_MIN, PasswordField } from "./PasswordField";
 
@@ -23,8 +24,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     setBusy(true);
     const { error } = await getAuthClient().resetPassword({ newPassword: password, token });
     setBusy(false);
-    if (error) setError(authErrorMessage(error));
-    else setDone(true);
+    if (error) return setError(authErrorMessage(error));
+    markSignedOut(); // every session was revoked, this browser's included
+    setDone(true);
   }
 
   if (done) {

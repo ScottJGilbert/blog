@@ -45,7 +45,7 @@ export interface RateLimiters {
   auth: Limiter;
   /** Comment creation: 10 / min / user (falls back to IP). Place AFTER `requireUser`. */
   commentCreate: Limiter;
-  /** Newsletter subscribe/confirm/unsubscribe: 5 / min / IP. */
+  /** Subscribing / unsubscribing: 5 / min / user (falls back to IP). Place AFTER `requireVerifiedUser`. */
   subscribe: Limiter;
   /** Public reads: 120 / min / IP, 1200 / min for a verified API key (`req.apiKey`, set by the v1 key middleware before this). */
   publicRead: Limiter;
@@ -75,7 +75,13 @@ export function createRateLimiters(config: Pick<Config, "rateLimit">, db?: Pick<
       message: "You are commenting too quickly, please wait a minute.",
       store: shared("comment:"),
     }),
-    subscribe: makeLimiter(enabled, { windowMs: MIN, limit: 5, message: "Too many subscription requests, please wait a minute.", store: shared("subscribe:") }),
+    subscribe: makeLimiter(enabled, {
+      windowMs: MIN,
+      limit: 5,
+      key: (req) => (req.user ? `user:${req.user.id}` : ipKey(req)),
+      message: "Too many subscription requests, please wait a minute.",
+      store: shared("subscribe:"),
+    }),
     publicRead: makeLimiter(enabled, {
       windowMs: MIN,
       limit: (req) => (req.apiKey ? 1200 : 120),

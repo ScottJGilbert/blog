@@ -75,7 +75,8 @@ const EnvSchema = z.object({
   LISTMONK_USER: str,
   LISTMONK_API_TOKEN: str,
   LISTMONK_LIST_ID: str,
-  LISTMONK_WEBHOOK_SECRET: str,
+  RESEND_WEBHOOK_SECRET: str,
+  NEWSLETTER_POSTAL_ADDRESS: str,
   WEB_REVALIDATE_URL: str,
   REVALIDATE_SECRET: str,
   CRON_SECRET: str,
@@ -119,7 +120,11 @@ export interface Config {
   /** `unconfigured`: running on Vercel without Vercel Blob; reads work, uploads answer 503 (the filesystem is read-only). */
   storage: { driver: "local" | "vercel-blob" | "unconfigured"; blobToken?: string; localDir: string };
   embedding: { url: string; apiKey?: string; model: string; enabled: boolean };
-  listmonk: { url?: string; user?: string; apiToken?: string; listId?: string; webhookSecret?: string; enabled: boolean };
+  listmonk: { url?: string; user?: string; apiToken?: string; listId?: string; enabled: boolean };
+  /** Signing secret (`whsec_…`) of the Resend webhook that reports bounces and complaints. */
+  resendWebhookSecret?: string;
+  /** Printed in the footer of every newsletter (anti-spam law asks for it). Lines may be separated with `|`. */
+  newsletterPostalAddress?: string;
   /** `url` is where the API POSTs cache invalidations (WEB_REVALIDATE_URL, else derived from the WEB_INTERNAL_URL binding / VERCEL_URL). */
   revalidate: { url?: string; secret?: string; source: "env" | "binding" | "deployment" | "none" };
   cronSecret?: string;
@@ -270,9 +275,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       user: e.LISTMONK_USER,
       apiToken: e.LISTMONK_API_TOKEN,
       listId: e.LISTMONK_LIST_ID,
-      webhookSecret: e.LISTMONK_WEBHOOK_SECRET,
       enabled: Boolean(e.LISTMONK_URL && (e.LISTMONK_API_TOKEN || e.LISTMONK_USER)),
     },
+    resendWebhookSecret: e.RESEND_WEBHOOK_SECRET,
+    newsletterPostalAddress: e.NEWSLETTER_POSTAL_ADDRESS,
     revalidate,
     cronSecret: e.CRON_SECRET,
     rateLimit: {
@@ -300,13 +306,14 @@ export function configWarnings(config: Config, env: Record<string, string | unde
   if (local(config.authUrl)) out.push("BETTER_AUTH_URL points at localhost in production: verification / reset links and cookies will not work for real visitors.");
   if (!resolveDatabaseUrl(env) || local(config.databaseUrl)) out.push("DATABASE_URL (or POSTGRES_URL) is unset or points at localhost in production.");
   if (!config.cronSecret) out.push("CRON_SECRET is not set: /cron/* answers 503, so scheduled posts and newsletters are never published.");
-  if (config.mailer.driver === "console") out.push("MAILER_DRIVER=console in production: no email (verification, password reset, newsletter confirmation) is delivered.");
+  if (config.mailer.driver === "console") out.push("MAILER_DRIVER=console in production: no email (verification, password reset) is delivered.");
   if (config.storage.driver === "local") out.push("STORAGE_DRIVER=local in production: uploads live on the (ephemeral) function filesystem; use vercel-blob.");
   if (config.storage.driver === "unconfigured") out.push("Running on Vercel without Vercel Blob (set BLOB_READ_WRITE_TOKEN): media uploads answer 503 because the filesystem is read-only.");
   if (config.onVercel && !env.BETTER_AUTH_URL && !env.SITE_URL) out.push(`SITE_URL / BETTER_AUTH_URL are not set: using ${config.siteUrl} (derived from the Vercel deployment). Set them for a custom domain.`);
   if (config.onVercel && config.revalidate.source === "none") out.push("Web cache revalidation is disabled: set REVALIDATE_SECRET (and bind WEB_INTERNAL_URL or set WEB_REVALIDATE_URL); published posts only refresh when their ISR window expires.");
   if (config.onVercel && config.revalidate.source === "deployment" && !config.bypassSecret) out.push("Revalidation goes through this deployment's public URL; on protected previews set VERCEL_AUTOMATION_BYPASS_SECRET or it is answered 401.");
-  if (config.listmonk.enabled && !config.listmonk.webhookSecret) out.push("LISTMONK_WEBHOOK_SECRET is not set: listmonk bounce/unsubscribe webhooks are rejected.");
+  if (config.listmonk.enabled && !config.resendWebhookSecret) out.push("RESEND_WEBHOOK_SECRET is not set: bounces and spam complaints are not forwarded to listmonk.");
+  if (config.listmonk.enabled && !config.newsletterPostalAddress) out.push("NEWSLETTER_POSTAL_ADDRESS is not set: newsletters go out without the postal address anti-spam laws ask for.");
   if (config.revalidate.url && !config.revalidate.secret) out.push("WEB_REVALIDATE_URL is set without REVALIDATE_SECRET: the web app will (rightly) reject cache revalidation.");
   return out;
 }

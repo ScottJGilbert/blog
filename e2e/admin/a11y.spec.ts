@@ -48,10 +48,13 @@ test.describe("axe scans", () => {
         await gotoThemed(page, `/newsletters/${nl.id}`, mode);
         await expect(page.locator(".editor-shell")).toBeVisible({ timeout: 20_000 });
         await scan(page);
-        await page.getByRole("tab", { name: "Preview" }).click();
-        await expect(page.locator("iframe[title='Newsletter preview']")).toBeVisible({ timeout: 15_000 });
-        await scan(page);
         await page.getByRole("tab", { name: "Send & stats" }).click();
+        await scan(page);
+        await page.getByRole("tab", { name: "Preview" }).click();
+        const frame = page.locator("iframe[title='Newsletter preview']");
+        await expect(frame).toBeVisible({ timeout: 15_000 });
+        // Its empty `sandbox` blocks all scripts, axe's included, and the scan would wait for it forever: scan around it.
+        await frame.evaluate((el) => el.remove());
         await scan(page);
       } finally {
         await apiJson(page, "DELETE", `/admin/newsletters/${nl.id}`);

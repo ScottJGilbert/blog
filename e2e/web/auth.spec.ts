@@ -19,6 +19,7 @@ test.describe("sign up, verify, sign in, account", () => {
 
     await page.getByRole("main").getByLabel("Password", { exact: true }).fill("Correct-horse-battery-9");
     await expect(page.getByText("Strong password")).toBeVisible();
+    await page.getByRole("main").getByLabel("Confirm password").fill("Correct-horse-battery-9");
     await page.getByRole("button", { name: "Create account" }).click();
 
     await expect(page.getByRole("status").filter({ hasText: "Check your email" })).toBeVisible();
@@ -92,17 +93,16 @@ test.describe("sign up, verify, sign in, account", () => {
     await page.getByRole("button", { name: "Save profile" }).click();
     await expect(page.getByText("Profile saved.")).toBeVisible();
 
-    // newsletter toggle (verified user: instantly confirmed)
-    const toggle = page.getByRole("main").getByRole("button", { name: /^(Subscribe|Unsubscribe)$/ }).first();
-    const initially = await toggle.textContent();
-    await toggle.click();
-    await expect(page.getByRole("main").getByRole("button", { name: initially === "Subscribe" ? "Unsubscribe" : "Subscribe" })).toBeVisible();
-    await page.getByRole("main").getByRole("button", { name: initially === "Subscribe" ? "Unsubscribe" : "Subscribe" }).click();
-    await expect(page.getByRole("main").getByRole("button", { name: initially!.trim() })).toBeVisible();
-
     // wrong current password is reported
     await page.getByRole("main").getByLabel("Current password").fill("not-my-password");
-    await page.getByRole("main").getByLabel("New password", { exact: true }).last().fill("Another-long-password-1");
+    await page.getByRole("main").getByLabel("New password", { exact: true }).fill("Another-long-password-1");
+    // the new password has to be typed twice, and the same both times
+    const confirm = page.getByRole("main").getByLabel("Confirm new password");
+    await expect(page.getByRole("button", { name: "Change password" })).toBeDisabled();
+    await confirm.fill("Another-long-password-2");
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByText("The two passwords don’t match.")).toBeVisible();
+    await confirm.fill("Another-long-password-1");
     await page.getByRole("button", { name: "Change password" }).click();
     await expect(page.getByText("Your current password is incorrect.")).toBeVisible();
 
@@ -117,6 +117,39 @@ test.describe("sign up, verify, sign in, account", () => {
     await expect(page.locator("header").getByRole("link", { name: "Sign in" })).toBeVisible();
     await page.goto("/account");
     await expect(page).toHaveURL(/\/login\?next=%2Faccount/);
+  });
+
+  test("someone who is signed in never gets the sign-in or sign-up page", async ({ page, context }) => {
+    await signIn(page, READER.email, READER.password);
+    const header = page.getByRole("banner");
+    for (const path of ["/login", "/signup"]) {
+      await page.goto(path);
+      await expect(page).toHaveURL(/\/$/);
+      await page.goto(`${path}?next=%2Fabout`);
+      await expect(page).toHaveURL(/\/about$/);
+    }
+
+    // a session the site does not know about yet (made by the admin app, say): the header recovers too
+    await context.clearCookies({ name: "blog-auth" });
+    await page.goto("/login?next=%2Fabout");
+    await expect(page).toHaveURL(/\/about$/);
+    await expect(header.getByRole("link", { name: "Account" })).toBeVisible();
+
+    // these stay reachable (a social account sets its first password there) but don't point back to signing in
+    for (const path of ["/forgot-password", "/verify-email", "/verify-email?verified=1"]) {
+      await page.goto(path);
+      await expect(header.getByRole("link", { name: "Account" })).toBeVisible();
+      await expect(page.locator('a[href^="/login"], a[href^="/signup"]')).toHaveCount(0);
+    }
+  });
+
+  test("a sign-in page left open moves on once another tab signs in", async ({ page, context }) => {
+    await page.goto("/login?next=%2Fabout");
+    const other = await context.newPage();
+    await signIn(other, READER.email, READER.password);
+    await page.bringToFront();
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page).toHaveURL(/\/about$/);
   });
 
   test("?next= only honours same-origin paths (open-redirect protection)", async ({ page }) => {
@@ -160,7 +193,7 @@ test.describe("sign up, verify, sign in, account", () => {
 
   test("reset-password without a valid token explains the problem", async ({ page }) => {
     await page.goto("/reset-password");
-    await expect(page.getByRole("heading", { name: "This link has expired" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This link is invalid or has expired" })).toBeVisible();
     await page.goto("/reset-password?token=garbagegarbage");
     await page.getByRole("main").getByLabel("New password", { exact: true }).fill("Brand-new-passphrase-77");
     await page.getByRole("main").getByLabel("Confirm new password").fill("Brand-new-passphrase-77");

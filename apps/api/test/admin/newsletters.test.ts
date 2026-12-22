@@ -1,12 +1,13 @@
-import { auditLog, eq, newsletter, subscriber } from "@blog/db";
-import { NewsletterSchema, NewsletterSummarySchema, SendNewsletterResultSchema, SubscriberSchema, SubscriberSyncResultSchema } from "@blog/shared";
+import { auditLog, eq, newsletter } from "@blog/db";
+import { NewsletterSchema, NewsletterSummarySchema, SendNewsletterResultSchema, AudienceSchema } from "@blog/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildTestApp, type TestApp } from "../helpers";
 import { startFakeListmonk, type FakeListmonk } from "../fakes/listmonk";
 import { png } from "../fakes/images";
 import { ListmonkProvider } from "../../src/services/newsletter";
+import { renderNewsletterHtml } from "../../src/services/newsletter/render";
 import { createLogger } from "../../src/logger";
-import { API, adminSession, auditActions, doc, insertNewsletter, insertPost, insertSubscriber, type Admin } from "./helpers";
+import { API, adminSession, auditActions, doc, insertNewsletter, insertPost, type Admin } from "./helpers";
 
 let lm: FakeListmonk;
 let t: TestApp; // listmonk-backed
@@ -170,7 +171,7 @@ describe("test send", () => {
     const n = await create();
     await admin.agent.post(`${API}/newsletters/${n.id}/test`).send({ email: "not-an-email" }).expect(400);
     await admin.agent.post(`${API}/newsletters/${n.id}/test`).send({}).expect(400);
-    lm.failNext("POST /api/campaigns/0/test", 500, 5);
+    lm.failNext("POST /api/campaigns/1/test", 500, 5);
     const res = await admin.agent.post(`${API}/newsletters/${n.id}/test`).send({ email: "a@example.com" }).expect(502);
     expect(res.body.error.message).toMatch(/could not send the test/);
   });
@@ -335,78 +336,27 @@ describe("stats", () => {
   });
 });
 
-describe("subscribers", () => {
-  it("lists with status/email filters and pagination", async () => {
-    await insertSubscriber(t, { email: "a@example.com", status: "confirmed" });
-    await insertSubscriber(t, { email: "b@corp.test", status: "pending" });
-    await insertSubscriber(t, { email: "c@example.com", status: "unsubscribed" });
-    const all = await admin.agent.get(`${API}/subscribers`).expect(200);
-    expect(all.body.meta.total).toBe(3);
-    for (const s of all.body.data) {
-      SubscriberSchema.parse(s);
-      expect(s.unsubscribeToken).toBeUndefined();
-      expect(s.confirmToken).toBeUndefined();
-    }
-    expect((await admin.agent.get(`${API}/subscribers?status=pending`)).body.data.map((s: any) => s.email)).toEqual(["b@corp.test"]);
-    expect((await admin.agent.get(`${API}/subscribers?q=EXAMPLE`)).body.meta.total).toBe(2);
-    expect((await admin.agent.get(`${API}/subscribers?pageSize=2&page=2`)).body.data).toHaveLength(1);
-    await admin.agent.get(`${API}/subscribers?status=x`).expect(400);
+describe("GET /subscribers", () => {
+  const person = (id: number, subscription_status: string) => ({ id, email: `p${id}@example.com`, name: "p", status: "enabled" as const, attribs: {}, lists: [{ id: 1, name: "l", subscription_status }] });
+
+  it("answers the head count and the listmonk link", async () => {
+    lm.subscribers.push(person(1, "confirmed"), person(2, "unsubscribed"));
+    const res = await admin.agent.get(`${API}/subscribers`).expect(200);
+    expect(AudienceSchema.parse(res.body.data)).toEqual({ configured: true, subscribers: 1, manageUrl: `${lm.url}/admin/subscribers/lists/1` });
   });
 
-  it("delete removes the row and erases the subscriber at the provider", async () => {
-    const s = await insertSubscriber(t, { email: "gone@example.com", status: "confirmed", listmonkSubscriberId: 1 });
-    lm.subscribers.push({ id: 1, email: "gone@example.com", name: "g", status: "enabled", attribs: {}, lists: [] });
-    await admin.agent.delete(`${API}/subscribers/${s.id}`).expect(204);
-    expect(lm.subscribers).toHaveLength(0);
-    expect(await t.db.select().from(subscriber)).toHaveLength(0);
-    await admin.agent.delete(`${API}/subscribers/${s.id}`).expect(404);
+  it("still answers when listmonk is down or not configured", async () => {
+    lm.failNext("GET /api/subscribers", 500, 10);
+    expect((await admin.agent.get(`${API}/subscribers`).expect(200)).body.data).toMatchObject({ configured: true, subscribers: null });
+    expect((await adminNoop.agent.get(`${API}/subscribers`).expect(200)).body.data).toEqual({ configured: false, subscribers: null, manageUrl: null });
   });
+});
 
-  it("delete still succeeds locally when the provider is down (audited with the error)", async () => {
-    const s = await insertSubscriber(t, { email: "x@example.com", status: "confirmed", listmonkSubscriberId: 9 });
-    lm.failNext("DELETE /api/subscribers/9", 500, 10);
-    await admin.agent.delete(`${API}/subscribers/${s.id}`).expect(204);
-    const [entry] = await t.db.select().from(auditLog).where(eq(auditLog.action, "subscriber.delete"));
-    expect((entry!.meta as any).providerError).toBeTruthy();
-  });
-
-  it("sync upserts confirmed subscribers, blocklists unsubscribed ones, and is idempotent", async () => {
-    const a = await insertSubscriber(t, { email: "a@example.com", status: "confirmed" });
-    await insertSubscriber(t, { email: "b@example.com", status: "confirmed" });
-    await insertSubscriber(t, { email: "pending@example.com", status: "pending" });
-    const un = await insertSubscriber(t, { email: "u@example.com", status: "unsubscribed", listmonkSubscriberId: 77 });
-    lm.subscribers.push({ id: 77, email: "u@example.com", name: "u", status: "enabled", attribs: {}, lists: [{ id: 1, name: "l", subscription_status: "confirmed" }] });
-
-    const res = await admin.agent.post(`${API}/subscribers/sync`).expect(200);
-    expect(SubscriberSyncResultSchema.parse(res.body.data)).toEqual({ providerConfigured: true, synced: 3, failed: 0 });
-    expect(lm.subscribers.find((s) => s.email === "a@example.com")!.lists.map((l) => l.id)).toEqual([1]);
-    expect(lm.subscribers.find((s) => s.email === "pending@example.com")).toBeUndefined();
-    expect(lm.subscribers.find((s) => s.email === "u@example.com")!.status).toBe("blocklisted");
-    const [rowA] = await t.db.select().from(subscriber).where(eq(subscriber.id, a.id));
-    expect(rowA!.listmonkSubscriberId).toBeGreaterThan(0);
-    const [rowU] = await t.db.select().from(subscriber).where(eq(subscriber.id, un.id));
-    expect(rowU!.listmonkSubscriberId).toBeNull();
-
-    // second run: confirmed ones are upserted again (idempotent, 409 path), unsubscribed one is skipped
-    const before = lm.subscribers.length;
-    const res2 = await admin.agent.post(`${API}/subscribers/sync`).expect(200);
-    expect(res2.body.data).toEqual({ providerConfigured: true, synced: 2, failed: 0 });
-    expect(lm.subscribers).toHaveLength(before);
-    expect(await auditActions(t)).toContain("subscriber.sync");
-  });
-
-  it("sync counts failures without aborting", async () => {
-    await insertSubscriber(t, { email: "a@example.com", status: "confirmed" });
-    await insertSubscriber(t, { email: "b@example.com", status: "confirmed" });
-    lm.failNext("POST /api/subscribers", 400, 1);
-    const res = await admin.agent.post(`${API}/subscribers/sync`).expect(200);
-    expect(res.body.data.synced + res.body.data.failed).toBe(2);
-    expect(res.body.data.failed).toBe(1);
-  });
-
-  it("sync without a provider reports providerConfigured:false", async () => {
-    const res = await adminNoop.agent.post(`${API}/subscribers/sync`).expect(200);
-    expect(res.body.data).toEqual({ providerConfigured: false, synced: 0, failed: 0 });
+describe("postal address", () => {
+  it("is printed in the footer, escaped, one line per |", () => {
+    const html = renderNewsletterHtml({ siteUrl: "https://x.test", siteName: "S", newsletterPostalAddress: "PO Box 1 | Town & {{ Country }}" }, { subject: "s", content: doc("x") });
+    expect(html).toContain("<br>PO Box 1<br>Town &amp; ");
+    expect(html).not.toContain("{{ Country");
   });
 });
 

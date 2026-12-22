@@ -5,49 +5,23 @@ import {
   LexicalContentSchema,
   NewsletterStatusSchema,
   PaginationQuerySchema,
-  SubscriberStatusSchema,
+  SubscriptionStatusSchema,
   UuidSchema,
 } from "./common";
 
-const TokenSchema = z.string().trim().min(8).max(256);
-
-// ----- public --------------------------------------------------------------------------------------------------------
-export const SubscribeInputSchema = z.object({
-  email: EmailSchema,
-  source: z.string().trim().min(1).max(64).optional(),
-});
-export const ConfirmSubscriptionInputSchema = z.object({ token: TokenSchema });
-export const UnsubscribeInputSchema = z.object({ token: TokenSchema });
-export const UnsubscribeQuerySchema = z.object({ token: TokenSchema });
-
-export const SubscriptionSchema = z.object({ status: SubscriberStatusSchema });
-export const ConfirmSubscriptionResultSchema = z.object({ status: z.literal("confirmed") });
-export const UnsubscribeResultSchema = z.object({ status: z.literal("unsubscribed") });
+// ----- signed-in readers ---------------------------------------------------------------------------------------------
+export const SubscriptionSchema = z.object({ status: SubscriptionStatusSchema });
 export const SetSubscriptionInputSchema = z.object({ subscribed: z.boolean() });
 
 // ----- admin ---------------------------------------------------------------------------------------------------------
-export const SubscriberSchema = z.object({
-  id: UuidSchema,
-  email: z.string(),
-  userId: z.string().nullable(),
-  status: SubscriberStatusSchema,
-  source: z.string().nullable(),
-  listmonkSubscriberId: z.number().int().nullable(),
-  createdAt: IsoDateSchema,
-  confirmedAt: IsoDateSchema.nullable(),
-  unsubscribedAt: IsoDateSchema.nullable(),
-});
-
-export const ListSubscribersQuerySchema = PaginationQuerySchema.extend({
-  status: SubscriberStatusSchema.optional(),
-  q: z.string().trim().max(200).optional(),
-});
-
-export const SubscriberSyncResultSchema = z.object({
+/** `GET /admin/subscribers`: the subscribers themselves live in listmonk only. */
+export const AudienceSchema = z.object({
   /** false when no newsletter provider (listmonk) is configured */
-  providerConfigured: z.boolean(),
-  synced: z.number().int().min(0),
-  failed: z.number().int().min(0),
+  configured: z.boolean(),
+  /** People a campaign would reach; null when listmonk is not configured or did not answer. */
+  subscribers: z.number().int().min(0).nullable(),
+  /** The subscriber list in listmonk's own admin. */
+  manageUrl: z.string().nullable(),
 });
 
 export const NewsletterStatsSchema = z.looseObject({
@@ -110,18 +84,9 @@ export const SendNewsletterResultSchema = z.object({
   warning: z.string().nullable(),
 });
 
-export type SubscribeInput = z.output<typeof SubscribeInputSchema>;
-export type SubscribeInputInput = z.input<typeof SubscribeInputSchema>;
-export type ConfirmSubscriptionInput = z.infer<typeof ConfirmSubscriptionInputSchema>;
-export type UnsubscribeInput = z.infer<typeof UnsubscribeInputSchema>;
 export type Subscription = z.infer<typeof SubscriptionSchema>;
-export type ConfirmSubscriptionResult = z.infer<typeof ConfirmSubscriptionResultSchema>;
-export type UnsubscribeResult = z.infer<typeof UnsubscribeResultSchema>;
 export type SetSubscriptionInput = z.infer<typeof SetSubscriptionInputSchema>;
-export type Subscriber = z.infer<typeof SubscriberSchema>;
-export type ListSubscribersQuery = z.output<typeof ListSubscribersQuerySchema>;
-export type ListSubscribersQueryInput = z.input<typeof ListSubscribersQuerySchema>;
-export type SubscriberSyncResult = z.infer<typeof SubscriberSyncResultSchema>;
+export type Audience = z.infer<typeof AudienceSchema>;
 export type NewsletterStats = z.infer<typeof NewsletterStatsSchema>;
 export type NewsletterSummary = z.infer<typeof NewsletterSummarySchema>;
 export type Newsletter = z.infer<typeof NewsletterSchema>;

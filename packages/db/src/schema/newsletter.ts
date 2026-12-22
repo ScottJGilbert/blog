@@ -4,35 +4,9 @@ import { user } from "./auth";
 import { post } from "./posts";
 import type { LexicalJson } from "./types";
 
-export const SUBSCRIBER_STATUSES = ["pending", "confirmed", "unsubscribed"] as const;
 export const NEWSLETTER_STATUSES = ["draft", "scheduled", "sending", "sent", "failed"] as const;
-export const subscriberStatus = pgEnum("subscriber_status", SUBSCRIBER_STATUSES);
 export const newsletterStatus = pgEnum("newsletter_status", NEWSLETTER_STATUSES);
-export type SubscriberStatus = (typeof SUBSCRIBER_STATUSES)[number];
 export type NewsletterStatus = (typeof NEWSLETTER_STATUSES)[number];
-
-export const subscriber = pgTable(
-  "subscriber",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    /** Always stored lowercased (enforced by check constraint). */
-    email: text("email").notNull().unique(),
-    userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
-    status: subscriberStatus("status").notNull().default("pending"),
-    confirmToken: text("confirm_token").unique(),
-    unsubscribeToken: text("unsubscribe_token").notNull().unique(),
-    listmonkSubscriberId: integer("listmonk_subscriber_id"),
-    source: text("source"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
-    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
-  },
-  (t) => [
-    index("subscriber_status_idx").on(t.status),
-    index("subscriber_user_idx").on(t.userId),
-    check("subscriber_email_lowercase", sql`${t.email} = lower(${t.email})`),
-  ],
-);
 
 export type NewsletterStats = {
   sent?: number;
@@ -43,6 +17,7 @@ export type NewsletterStats = {
   [k: string]: unknown;
 };
 
+/** Newsletters composed on the blog. Subscribers are NOT stored here: listmonk is the only subscriber store. */
 export const newsletter = pgTable(
   "newsletter",
   {

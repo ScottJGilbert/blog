@@ -1,3 +1,4 @@
+import type { IncomingMessage } from "node:http";
 import { toNodeHandler } from "better-auth/node";
 import express, { type Express, type Request } from "express";
 import helmet from "helmet";
@@ -84,7 +85,13 @@ export function createAppWithDeps(overrides: DepsOverrides = {}): AppWithDeps {
   // Everything is 1 MB, except the admin post/newsletter routes: they may carry inline `data:` images from the editor
   // (externalised server-side), so they get a larger limit (Vercel's request cap is 4.5 MB). That bigger parser runs inside
   // the router AFTER requireAdmin (routes/index.ts): anonymous callers can never make us buffer 4 MB.
-  const smallJson = express.json({ limit: "1mb" });
+  const smallJson = express.json({
+    limit: "1mb",
+    // webhook signatures cover the exact bytes that were sent
+    verify: (req: IncomingMessage & { rawBody?: Buffer }, _res, buf) => {
+      if (req.url?.includes("/webhooks/")) req.rawBody = buf;
+    },
+  });
   app.use((req, res, next) => {
     // `req.path` here is relative to the mount point; the route may be reached with or without the API prefix
     const path = config.basePath && req.path.startsWith(`${config.basePath}/`) ? req.path.slice(config.basePath.length) : req.path;

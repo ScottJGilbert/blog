@@ -34,9 +34,9 @@ export function LoginForm({ next, initialError, initialEmail = "" }: { next: str
       setError(authErrorMessage(error));
       return;
     }
-    await markSignedIn();
-    router.replace(next);
-    router.refresh();
+    // <SignedInRedirect> on the page leaves for `next` as soon as the session is known; a second navigation here would
+    // cancel that one
+    if (!(await markSignedIn())) router.replace(next);
   }
 
   return (

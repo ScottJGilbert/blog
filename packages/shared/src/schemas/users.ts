@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ApiKeyScopeSchema, IsoDateSchema, PaginationQuerySchema, SubscriberStatusSchema, UrlOrPathSchema, UserRoleSchema, UuidSchema } from "./common";
+import { ApiKeyScopeSchema, IsoDateSchema, PaginationQuerySchema, UrlOrPathSchema, UserRoleSchema, UuidSchema } from "./common";
 
 // ----- me ------------------------------------------------------------------------------------------------------------
 export const MeSchema = z.object({
@@ -9,7 +9,6 @@ export const MeSchema = z.object({
   image: z.string().nullable(),
   role: UserRoleSchema,
   emailVerified: z.boolean(),
-  subscription: z.object({ status: SubscriberStatusSchema }).nullable(),
 });
 export const UpdateMeInputSchema = z
   .object({

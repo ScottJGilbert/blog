@@ -35,7 +35,7 @@ describe("email + password auth", () => {
     await agent.get(`${u.pathname}${u.search}`).expect((r) => expect(r.status).toBeLessThan(400));
 
     const me = await agent.get("/api/me").expect(200);
-    expect(me.body.data).toMatchObject({ email, name: "Newbie", role: "reader", emailVerified: true, subscription: null });
+    expect(me.body.data).toMatchObject({ email, name: "Newbie", role: "reader", emailVerified: true });
 
     // and a fresh sign-in works too
     const again = await signIn(t, { email, password: TEST_PASSWORD });

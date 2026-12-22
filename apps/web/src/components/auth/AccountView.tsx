@@ -11,6 +11,8 @@ import { FormStatus, TextField } from "@/components/ui/Field";
 import { authErrorMessage, getAuthClient } from "@/lib/auth-client";
 import { markSignedOut, setMe, useAuth } from "@/lib/auth-store";
 import { getBrowserApi } from "@/lib/browser-api";
+import { SUBSCRIPTION_BLOCKED, SUBSCRIPTION_UNAVAILABLE, subscriptionErrorMessage } from "@/lib/subscription-error";
+import { useSubscription } from "@/lib/subscription-store";
 import { PASSWORD_MIN, PasswordField } from "./PasswordField";
 import { ResendVerification } from "./ResendVerification";
 import { SignOutDialog } from "./SignOutDialog";
@@ -30,10 +32,23 @@ export function AccountView() {
   const router = useRouter();
   const auth = useAuth({ force: true });
 
-  const needsSignIn = auth.status === "anonymous" && !auth.left;
+  const needsSignIn = auth.status === "anonymous" && Boolean(auth.checked);
   useEffect(() => {
     if (needsSignIn) router.replace(`/login?next=${encodeURIComponent("/account")}`);
   }, [needsSignIn, router]);
+
+  if (auth.status === "anonymous" && auth.unreachable) {
+    return (
+      <Panel title="We couldn’t load your account" id="account-error-title">
+        <p role="alert" className="text-muted">
+          The service isn’t answering right now. Please try again in a minute.
+        </p>
+        <Button className="mt-4" variant="secondary" onClick={() => void auth.refresh()}>
+          Try again
+        </Button>
+      </Panel>
+    );
+  }
 
   // Fixed-height placeholder: the page frame is identical before and after the lookup.
   if (auth.status !== "authenticated") {
@@ -55,7 +70,7 @@ function AccountPanels() {
   return (
     <div className="grid gap-6">
       <ProfilePanel />
-      <NewsletterPanel verified={me.emailVerified} status={me.subscription?.status ?? null} />
+      <NewsletterPanel verified={me.emailVerified} />
       <PasswordPanel />
       <Panel title="Cookies" id="cookies-title">
         <Link prefetch={false} href="/cookies" className="font-semibold text-accent underline underline-offset-4">
@@ -138,29 +153,26 @@ function ProfilePanel() {
 }
 
 const SUB_TEXT = {
-  confirmed: "You're subscribed.",
-  pending: "Waiting for you to confirm the email we sent.",
-  unsubscribed: "You're unsubscribed.",
+  subscribed: "You’re subscribed.",
+  not_subscribed: "You’re not subscribed.",
+  blocked: SUBSCRIPTION_BLOCKED,
+  unavailable: SUBSCRIPTION_UNAVAILABLE,
 } as const;
 
-function NewsletterPanel({ verified, status }: { verified: boolean; status: "pending" | "confirmed" | "unsubscribed" | null }) {
+function NewsletterPanel({ verified }: { verified: boolean }) {
+  const { status, set, retry } = useSubscription();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
-  const subscribed = status === "confirmed";
+  const subscribed = status === "subscribed";
 
   async function toggle() {
     setBusy(true);
     setMessage(null);
     try {
-      await (await getBrowserApi()).subscription.set(!subscribed);
-      // Refresh the cached profile so the header/comments see the new state.
-      setMe(await (await getBrowserApi()).me({ cache: "no-store" }));
-      setMessage({ kind: "success", text: subscribed ? "You've been unsubscribed." : "You're subscribed. Thanks!" });
+      await set(!subscribed);
+      setMessage({ kind: "success", text: subscribed ? "You’ve been unsubscribed." : "Thanks for subscribing!" });
     } catch (err) {
-      setMessage({
-        kind: "error",
-        text: isApiError(err) && err.status === 403 ? "Verify your email address first." : "Couldn't update your subscription. Please try again.",
-      });
+      setMessage({ kind: "error", text: subscriptionErrorMessage(err) });
     } finally {
       setBusy(false);
     }
@@ -169,20 +181,22 @@ function NewsletterPanel({ verified, status }: { verified: boolean; status: "pen
   return (
     <Panel title="Newsletter" id="newsletter-title">
       <p className="text-muted">
-        New posts by email, no spam. {status ? SUB_TEXT[status] : "You're not subscribed."}
+        New posts by email, no spam.{" "}
+        {!verified ? "Verify your email address to subscribe." : status ? SUB_TEXT[status] : "Checking your subscription…"}
       </p>
-      <div className="mt-4">
-        <Button
-          variant={subscribed ? "secondary" : "primary"}
-          onClick={toggle}
-          disabled={busy || (!verified && !subscribed)}
-          aria-busy={busy}
-          aria-pressed={subscribed}
-        >
-          {subscribed ? "Unsubscribe" : "Subscribe"}
-        </Button>
-        {!verified && !subscribed && <p className="mt-2 text-sm text-muted">Verify your email address to subscribe.</p>}
-      </div>
+      {verified && status !== "blocked" && (
+        <div className="mt-4">
+          {status === "unavailable" ? (
+            <Button variant="secondary" onClick={retry}>
+              Try again
+            </Button>
+          ) : (
+            <Button variant={subscribed ? "secondary" : "primary"} onClick={toggle} disabled={busy || !status} aria-busy={busy || !status}>
+              {subscribed ? "Unsubscribe" : "Subscribe"}
+            </Button>
+          )}
+        </div>
+      )}
       <FormStatus kind={message?.kind ?? "success"} className="mt-3">
         {message?.text}
       </FormStatus>
@@ -193,13 +207,17 @@ function NewsletterPanel({ verified, status }: { verified: boolean; status: "pen
 function PasswordPanel() {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [mismatch, setMismatch] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: "error" | "success"; text: string } | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setStatus(null);
+    setMismatch(false);
     if (next.length < PASSWORD_MIN) return setStatus({ kind: "error", text: `Use at least ${PASSWORD_MIN} characters.` });
+    if (next !== confirm) return setMismatch(true);
     setBusy(true);
     const { error } = await getAuthClient().changePassword({
       currentPassword: current,
@@ -212,6 +230,7 @@ function PasswordPanel() {
     } else {
       setCurrent("");
       setNext("");
+      setConfirm("");
       setStatus({ kind: "success", text: "Password changed. Other devices were signed out." });
     }
   }
@@ -221,8 +240,20 @@ function PasswordPanel() {
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <PasswordField id="current-password" label="Current password" name="currentPassword" autoComplete="current-password" value={current} onChange={setCurrent} />
         <PasswordField id="new-password" label="New password" name="newPassword" autoComplete="new-password" showStrength value={next} onChange={setNext} />
+        <PasswordField
+          id="confirm-password"
+          label="Confirm new password"
+          name="confirmPassword"
+          autoComplete="new-password"
+          error={mismatch ? "The two passwords don’t match." : null}
+          value={confirm}
+          onChange={(value) => {
+            setConfirm(value);
+            setMismatch(false);
+          }}
+        />
         <div>
-          <Button type="submit" variant="secondary" disabled={busy || !current || !next} aria-busy={busy}>
+          <Button type="submit" variant="secondary" disabled={busy || !current || !next || !confirm} aria-busy={busy}>
             {busy ? "Saving…" : "Change password"}
           </Button>
         </div>
