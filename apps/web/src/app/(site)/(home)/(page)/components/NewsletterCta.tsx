@@ -11,7 +11,7 @@ export default function NewsletterCta() {
       >
         <LuMailPlus
           aria-hidden
-          className="absolute -top-5 -right-3 size-12 rotate-12 rounded-full bg-bg p-3 text-accent shadow-card"
+          className="absolute -top-5 -right-1 z-10 size-12 rotate-12 rounded-full bg-bg p-3 text-accent shadow-card sm:-right-3"
         />
         <div className="rotate-1">
           <NewsletterSignup
