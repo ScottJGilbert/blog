@@ -168,6 +168,8 @@ html:root {
 
 .editor-host { --editor-min-height: 28rem; }
 .editor-host .editor-shell { color: var(--c-ink); background: transparent; font-family: var(--font-sans); }
+/* The package's demo picture: an internal file of this app, whose address changes between versions. Not for real content. */
+[data-test-id="image-modal-option-sample"] { display: none; }
 .editor-host .editor-container { min-height: var(--editor-min-height); background: transparent; }
 
 /* Toolbar: a flat strip across the top of the card, like the dashboard's table headers. Sticks under the save bar. */

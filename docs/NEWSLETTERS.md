@@ -80,7 +80,8 @@ Settings in listmonk that this relies on:
 | Settings → General → public subscription page | off (sign-up happens on the blog) |
 | Settings → Privacy → Include `List-Unsubscribe` header | on |
 | Settings → Privacy → Allow blocklisting | **off**: a reader who ticks it could not subscribe again from the blog |
-| Settings → Privacy → Allow preferences / export / wiping | off (keeps the page to a single Unsubscribe button) |
+| Settings → Privacy → Allow preferences | off (there is one list, so Unsubscribe is enough) |
+| Settings → Privacy → Allow export / wiping | optional. Export emails the reader what listmonk holds on them as JSON; wiping deletes them from listmonk, from every list. Both off keeps the page to a single Unsubscribe button |
 | Settings → Bounces | bounce processing and bounce webhooks on; *hard* 1 → blocklist, *complaint* 1 → blocklist, *soft* → none |
 | Settings → Appearance → Public → Custom CSS | contents of [`docker/listmonk/public.css`](../docker/listmonk/public.css) |
 

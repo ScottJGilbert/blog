@@ -37,6 +37,8 @@ hr { background: var(--border); }
 .header .logo a { text-decoration: none; }
 .header .logo a::after { content: "blog.scottgilbert.dev"; font-weight: 800; font-size: 1.25rem; color: var(--accent); }
 .section { margin-bottom: 0; }
+/* "Privacy and data", shown when exporting or wiping is allowed */
+.data-form { border-top: 1px solid var(--border); margin-top: 40px; padding-top: 32px; }
 .button, .button.button-outline { border-radius: 8px; padding: 14px 24px; min-height: 48px; font: inherit; font-weight: 700; line-height: 1.2; }
 .button { background: var(--accent); color: var(--accent-fg); }
 .button:hover { background: var(--accent-hover); color: var(--accent-fg); }
