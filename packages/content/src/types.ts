@@ -335,7 +335,35 @@ export interface ValidationResult {
 
 export type RenderTarget = "web" | "email" | "rss";
 
+/** What an embed shows, fetched beforehand: mail clients cannot load it themselves. */
+export type EmbedPreview =
+  | {
+      kind: "post";
+      /** Name and `@handle` of the author. */
+      author: string;
+      handle: string;
+      /** As the service formats it, e.g. `March 21, 2006`. */
+      date: string;
+      /** The text in pieces; `\n` is a line break. */
+      text: Array<{ text: string; href?: string }>;
+    }
+  | {
+      kind: "picture";
+      title: string;
+      /** Channel or owner. */
+      by?: string;
+      /** A still that is safe to show in any mail client (JPEG/PNG). */
+      image?: { src: string; width: number; height: number };
+    };
+
+/** Previews by `<node type>:<id>`, e.g. `youtube:dQw4w9WgXcQ`. */
+export type EmbedPreviews = Record<string, EmbedPreview>;
+
 export interface RenderOptions {
+  /** `email`: what YouTube, X and Figma embeds show. Those without an entry become a box with a link. */
+  previews?: EmbedPreviews;
+  /** `email`: absolute URL of the folder with `x.png` and `figma.png`. Without it the logos are left out. */
+  iconBase?: string;
   /** `web` (default): classes of the editor viewer theme + interactive elements.
    *  `email`: inline styles only, table-safe, no scripts/iframes/details.
    *  `rss`: semantic HTML, absolute URLs, no scripts/iframes/classes. */

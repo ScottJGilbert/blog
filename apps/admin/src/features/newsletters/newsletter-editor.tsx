@@ -97,7 +97,7 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<Tab>("compose");
-  const [seed] = useState<LexicalContent>(() => initial.content ?? emptyContentDoc());
+  const [seed, setSeed] = useState<{ key: number; content: LexicalContent }>(() => ({ key: 0, content: initial.content ?? emptyContentDoc() }));
 
   const readOnly = nl.status === "sent" || nl.status === "sending";
   const dirty = snap(draft) !== savedSnap;
@@ -147,7 +147,16 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
         content: d.mode === "custom" ? (JSON.parse(d.contentStr) as LexicalContent) : null,
       });
       savedRef.current = d;
-      setSavedSnap(snap(d));
+      // The server moved embedded data: URI images to uploaded files: adopt its content if nothing newer was typed.
+      if (d.mode === "custom" && res.content && d.contentStr.includes("data:image/") && draftRef.current.contentStr === d.contentStr) {
+        const content = res.content;
+        const contentStr = JSON.stringify(content);
+        setSeed((s) => ({ key: s.key + 1, content }));
+        setDraft((x) => ({ ...x, contentStr }));
+        savedRef.current = { ...d, contentStr };
+        toast.info("Embedded images were uploaded to the media library.");
+      }
+      setSavedSnap(snap(savedRef.current));
       setNl(res);
       onUpdated(res);
       refreshList();
@@ -347,7 +356,7 @@ function Form({ initial, onUpdated }: { initial: Newsletter; onUpdated: (n: News
             ) : (
               <div className={cn("overflow-clip rounded-lg border border-edge lg:[&_.toolbar]:top-14!", readOnly && "pointer-events-none opacity-70")}>
                 <div className="p-2 sm:p-3">
-                  <RichEditor initialContent={seed} onChange={onContent} onBaseline={onBaseline} flushRef={editorFlush} placeholder="Write your newsletter…" />
+                  <RichEditor key={seed.key} initialContent={seed.content} onChange={onContent} onBaseline={onBaseline} flushRef={editorFlush} placeholder="Write your newsletter…" />
                 </div>
               </div>
             )}
