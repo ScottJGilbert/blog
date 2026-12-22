@@ -3,6 +3,7 @@ import { PageContainer } from "@/components/layout/PageContainer";
 import { SectionHeader } from "@/components/layout/SectionHeader";
 import { PhotoStack } from "./PhotoStack";
 import Image from "next/image";
+import { LuChefHat, LuCpu, LuMusic, LuSun } from "react-icons/lu";
 
 export const metadata: Metadata = {
   title: "About",
@@ -10,6 +11,29 @@ export const metadata: Metadata = {
     "About Scott Gilbert, a computer engineer who writes about engineering, making and meaningful human impact.",
   alternates: { canonical: "/about" },
 };
+
+const activities = [
+  {
+    icon: LuMusic,
+    title: "Marching Band",
+    text: "I play trombone in the Marching Illini, the official marching band of the University of Illinois.",
+  },
+  {
+    icon: LuSun,
+    title: "Solar Car",
+    text: "I work on the Illini Solar Car, a student-built solar-powered vehicle that competes in the American Solar Challenge.",
+  },
+  {
+    icon: LuCpu,
+    title: "Engineering",
+    text: "I study computer engineering at UIUC and (something I enjoy even more) work on various projects related to software development and systems design.",
+  },
+  {
+    icon: LuChefHat,
+    title: "Cooking",
+    text: "To the relief of my parents, I've found new ways to avoid going hungry in college—and to have some fun while at it.",
+  },
+];
 
 export default function AboutPage() {
   return (
@@ -48,8 +72,21 @@ export default function AboutPage() {
             as="h2"
             eyebrow="Beyond the blog"
             title="What I do"
-            description="A few of the things that keep me busy when I'm not writing."
+            description="What I do when I'm not writing (which is pretty often)."
           />
+          <ul className="mt-8 divide-y divide-border">
+            {activities.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="flex gap-4 py-5 first:pt-0 last:pb-0 sm:gap-5">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-control bg-accent-soft text-accent-soft-fg">
+                  <Icon aria-hidden className="size-5" />
+                </span>
+                <div>
+                  <h3 className="text-xl text-fg">{title}</h3>
+                  <p className="mt-1 text-lg leading-8 text-muted">{text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
         <PhotoStack />
       </section>

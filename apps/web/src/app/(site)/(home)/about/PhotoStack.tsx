@@ -6,11 +6,12 @@ import { SwipeableCards } from "@daformat/react-swipeable-cards";
 // Drop the files into apps/web/public/about/ and list them here (last entry is the top card).
 const photos = [
   { src: "/about/IMG_3390.jpg", caption: "Volunteering at the Chicago Marathon" },
-  { src: "/about/marchingillini.webp", caption: "The Marching Illini" },
+  { src: "/about/marchingillini.webp", caption: "Quad Day with the Marching Illini" },
   { src: "/about/IMG_1836.jpg", caption: "Among the redwoods" },
-  { src: "/about/IMG_7626.jpg", caption: "Solar car in the shop" },
+  { src: "/about/IMG_9856.jpg", caption: "Smoked Sausage Gumbo" },
+  // { src: "/about/IMG_7626.jpg", caption: "Solar car in the shop" },
   { src: "/about/delos.webp", caption: "Illini Solar Car" },
-  { src: "/about/IMG_9495.jpg", caption: "Marching in the Macy's Thanksgiving Day Parade" },
+  { src: "/about/IMG_9495.jpg", caption: "100th Macy's Thanksgiving Day Parade" },
   { src: "/about/4599067971692794308.jpg", caption: "Grainger Engineering" },
 ];
 
