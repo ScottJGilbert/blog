@@ -8,6 +8,9 @@
 - **Content standard** `packages/content/STANDARD.md` (BCF v1) with cross-platform parsing guide.
 - Tests: ~750 unit/integration tests (real Postgres) + Playwright (site 177, admin 74). Security review pass applied (see commit history).
 
+## To do
+- **Stop accepting WebP and AVIF uploads** (requested 2026-12-22): Outlook for Windows does not show them in newsletters. Places: `apps/api/src/services/media/sniff.ts` and `index.ts` (also covers images embedded in the editor), the accepted types in `apps/api/src/routes/admin/media.ts`, `apps/admin/src/lib/upload.ts`, `apps/admin/src/features/media/upload-zone.tsx` and `packages/shared/src/schemas/common.ts`, and the media line in `docs/SPEC.md`. Files uploaded earlier (and the WebP demo pictures) have to keep working.
+
 ## Known gaps / caveats
 - **Mobile Lighthouse Performance is 91–98** (not strictly >95 on every page every run): the simulated lab LCP (~2.3–3 s) is bounded by the Next/React runtime; real throttled-browser LCP is 0.7–1.2 s and CLS 0. Accessibility/Best Practices/SEO are 100.
 - **Vercel Services is experimental**: not deployed from here; verify prefix handling (`/admin` basePath, `/api` prefix) and the "Services" framework preset in the dashboard (`docs/DEPLOYMENT.md`).

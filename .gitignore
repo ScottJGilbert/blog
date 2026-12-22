@@ -46,6 +46,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# built by `pnpm --filter @blog/api email-review`
+.email-review/
+
 # local uploads / data
 .data/
 !.env.example

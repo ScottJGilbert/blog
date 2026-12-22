@@ -174,7 +174,7 @@ export function createMediaService(deps: Deps) {
         db
           .select({ id: newsletter.id, subject: newsletter.subject })
           .from(newsletter)
-          .where(sql`position(${needle} in ${newsletter.content}::text) > 0`)
+          .where(sql`position(${needle} in concat(${newsletter.content}::text, ${newsletter.embeds}::text)) > 0`)
           .limit(10),
       ]);
       return { posts, newsletters };

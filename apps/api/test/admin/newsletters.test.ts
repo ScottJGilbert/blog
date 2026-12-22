@@ -1,9 +1,9 @@
-import { auditLog, eq, newsletter } from "@blog/db";
+import { auditLog, eq, media, newsletter } from "@blog/db";
 import { NewsletterSchema, NewsletterSummarySchema, SendNewsletterResultSchema, AudienceSchema } from "@blog/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildTestApp, type TestApp } from "../helpers";
 import { startFakeListmonk, type FakeListmonk } from "../fakes/listmonk";
-import { png } from "../fakes/images";
+import { dataUri, png, svg } from "../fakes/images";
 import { ListmonkProvider } from "../../src/services/newsletter";
 import { renderNewsletterHtml } from "../../src/services/newsletter/render";
 import { createLogger } from "../../src/logger";
@@ -62,13 +62,20 @@ describe("CRUD", () => {
     expect(body).toContain("&#123;&#123;");
   });
 
-  it("fills a draft from a post: title, cover, body blocks, read-more link; preheader from excerpt", async () => {
+  it("fills a draft from a post: title, facts, cover, body blocks, read-more link; preheader from excerpt", async () => {
     const p = await insertPost(t, admin.user.id, { title: "Great Post", slug: "great-post", section: "personal", excerpt: "The excerpt", status: "published", publishedAt: new Date(), coverImageUrl: "/api/media/files/c.png", coverImageAlt: "cover" });
     const n = await create(admin, { subject: "Read this", postId: p.id, content: undefined });
     expect(n.postId).toBe(p.id);
     expect(n.preheader).toBe("The excerpt");
     expect(n.html).toContain("Great Post");
     expect(n.html).toContain("Seeded body text.");
+    // title, then date + author + reading time, then the cover
+    const [title, facts, cover] = n.content.root.children as any[];
+    expect(title.type).toBe("heading");
+    expect(facts.children[0].text).toMatch(new RegExp(`^\\w+ \\d+, \\d{4} · ${admin.user.name} · \\d+ min read$`));
+    expect(cover.type).toBe("image");
+    expect(n.html).toMatch(/Read online.*\/email\/open\.png/);
+    expect(n.html).toContain("blog.scottgilbert.dev");
     expect(n.html).toContain("http://localhost:3000/personal/great-post");
     expect(n.html).toContain("http://localhost:3000/api/media/files/c.png");
     expect(n.content.root.children.length).toBeGreaterThanOrEqual(4);
@@ -352,12 +359,41 @@ describe("GET /subscribers", () => {
   });
 });
 
+describe("images uploaded in the composer (data: URIs)", () => {
+  const withImage = (src: string) => ({
+    root: { ...doc("x").root, children: [...doc("Hi").root.children, { type: "image", version: 1, src, altText: "chart", width: 0, height: 0, maxWidth: 1, showCaption: false }] },
+  });
+  const imgSrc = (html: string) => /<img[^>]* ?src="([^"]*)"/.exec(html)?.[1];
+
+  it("are stored as files on create and on update, so that they are in the email", async () => {
+    const n = await create(admin, { content: withImage(dataUri(png(4, 4), "image/png")) });
+    expect(JSON.stringify(n.content)).not.toContain("data:image/");
+    expect(imgSrc(n.html)).toMatch(/^https?:\/\/.+\.png$/);
+    const patched = (await admin.agent.patch(`${API}/newsletters/${n.id}`).send({ content: withImage(dataUri(png(5, 5), "image/png")) }).expect(200)).body.data;
+    expect(JSON.stringify(patched.content)).not.toContain("data:image/");
+    expect(imgSrc(patched.html)).toMatch(/^https?:\/\/.+\.png$/);
+    expect(t.storage.objects.size).toBe(2);
+    expect(await t.db.select().from(media)).toHaveLength(2);
+  });
+
+  it("leave nothing behind when the save fails", async () => {
+    await admin.agent.post(`${API}/newsletters`).send({ subject: "x", content: withImage(dataUri(svg(), "image/svg+xml")) }).expect(422);
+    const n = await create();
+    await t.db.execute("alter table media rename to media_away");
+    try {
+      await admin.agent.patch(`${API}/newsletters/${n.id}`).send({ subject: "z", content: withImage(dataUri(png(6, 6), "image/png")) }).expect(500);
+    } finally {
+      await t.db.execute("alter table media_away rename to media");
+    }
+    expect(t.storage.objects.size).toBe(0);
+    expect((await admin.agent.get(`${API}/newsletters/${n.id}`).expect(200)).body.data.subject).toBe("Monthly news");
+  });
+});
+
 describe("postal address", () => {
   it("is printed in the footer, escaped, one line per |", () => {
-    const html = renderNewsletterHtml({ siteUrl: "https://x.test", siteName: "S", newsletterPostalAddress: "PO Box 1 | Town & {{ Country }}" }, { subject: "s", content: doc("x") });
+    const html = renderNewsletterHtml({ siteUrl: "https://x.test", siteDomain: "S", newsletterPostalAddress: "PO Box 1 | Town & {{ Country }}" }, { subject: "s", content: doc("x") });
     expect(html).toContain("<br>PO Box 1<br>Town &amp; ");
     expect(html).not.toContain("{{ Country");
   });
 });
-
-void png;

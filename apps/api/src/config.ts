@@ -29,6 +29,7 @@ const EnvSchema = z.object({
   BETTER_AUTH_URL: str,
   SITE_URL: str,
   SITE_NAME: str.default("Scott Gilbert"),
+  SITE_DOMAIN: str.default("blog.scottgilbert.dev"),
   API_PORT: int(4000),
   API_BASE_PATH: str.default("/api"),
   API_INTERNAL_URL: str.default("http://localhost:4000"),
@@ -106,6 +107,8 @@ export interface Config {
   basePath: string;
   siteUrl: string;
   siteName: string;
+  /** What the site is called in emails: the public address, also when they are sent from a preview deployment. */
+  siteDomain: string;
   /** Public origin Better Auth builds links from (verification / reset URLs). */
   authUrl: string;
   apiInternalUrl: string;
@@ -240,6 +243,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     basePath: normaliseBasePath(e.API_BASE_PATH),
     siteUrl: siteUrlRaw.replace(/\/+$/, ""),
     siteName: e.SITE_NAME,
+    siteDomain: e.SITE_DOMAIN,
     authUrl: authUrlRaw.replace(/\/+$/, ""),
     apiInternalUrl: e.API_INTERNAL_URL.replace(/\/+$/, ""),
     trustedOrigins,

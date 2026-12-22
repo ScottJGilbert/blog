@@ -150,6 +150,67 @@ describe("email target specifics", () => {
     expect(html).not.toContain("<figure");
   });
 
+  const img = (html: string) => /<img[^>]*>/.exec(html)![0];
+
+  it("gives an image of unknown size (every post cover) a width attribute: Outlook would show it at its full size", () => {
+    const html = email(doc(p(image("https://img.example.com/a.png", "A"))));
+    expect(img(html)).toContain('width="568" style=');
+    expect(img(html)).toContain("max-width:100%;");
+    expect(img(html)).toContain("width:auto"); // everywhere else it keeps its natural size
+  });
+
+  it("sizes images to the column, table cell or box they are in, not to the whole email", () => {
+    const wide = p(image("https://img.example.com/a.png", "A", { width: 1200, height: 600 }));
+    const inColumn = img(email(doc(layout("1fr 1fr", [wide], [p(t("b"))]))));
+    expect(inColumn).toContain('width="276" height="138"');
+    expect(inColumn).toContain("width:100%"); // fills the row again once columns are stacked
+    expect(img(email(doc(table([tr(cell([wide]), cell([p(t("b"))]))]))))).toContain('width="266"');
+    expect(img(email(doc(collapsible("T", [wide]))))).toContain('width="546"');
+    expect(img(email(doc(layout("1fr 1fr", [p(t("a"))], [p(t("b"))]), wide)))).toContain('width="568"');
+  });
+
+  it("shows embeds as boxes that say what they are, with nothing a mail client strips", () => {
+    const html = email(doc(youtube("dQw4w9WgXcQ"), tweet("123"), figma("AbCdEfGhIjKlMnOpQrStUv")));
+    for (const kind of ["Video", "Post on X", "Figma design"]) expect(html).toContain(`>${kind}</span>`);
+    expect(html.match(/<table role="presentation"/g)).toHaveLength(3);
+    expect(img(html)).toContain('width="566" height="425"');
+  });
+
+  describe("embed previews", () => {
+    const post = { kind: "post" as const, author: "Ann <b>", handle: "@ann", date: "March 21, 2006", text: [{ text: "one\ntwo & " }, { text: "a link", href: "https://t.co/x" }, { text: "bad", href: "javascript:alert(1)" }] };
+    const picture = { kind: "picture" as const, title: "T <i>", by: "Chan", image: { src: "/api/media/files/a.png", width: 1136, height: 639 } };
+    const o = { iconBase: `${BASE}/email` };
+
+    it("draws a post with its text, author, date and links, all escaped", () => {
+      const html = email(doc(tweet("123")), { ...o, previews: { "tweet:123": post } });
+      expect(checkWellFormed(html)).toEqual([]);
+      expect(html).toContain("Ann &lt;b&gt;");
+      expect(html).toContain("one<br>two &amp; ");
+      expect(html).toContain('href="https://t.co/x"');
+      expect(html).not.toContain("javascript:");
+      expect(html).toContain(`src="${BASE}/email/x.png" alt="X"`);
+      expect(html).toContain('href="https://x.com/i/web/status/123"');
+    });
+
+    it("draws videos and Figma files with title and picture, scaled to the room there is", () => {
+      const html = email(doc(youtube("dQw4w9WgXcQ"), figma("AbCdEfGhIjKlMnOpQrStUv")), { ...o, previews: { "youtube:dQw4w9WgXcQ": picture, "figma:AbCdEfGhIjKlMnOpQrStUv": picture } });
+      expect(checkWellFormed(html)).toEqual([]);
+      expect(html.match(/T &lt;i&gt;<\/strong>/g)).toHaveLength(2);
+      expect(html.match(new RegExp(`src="${BASE}/api/media/files/a.png"[^>]*width="566" height="318"`, "g"))).toHaveLength(2);
+      expect(html).toContain("Chan");
+      expect(html).toContain("Open in Figma");
+    });
+
+    it("falls back when a preview is missing, of the wrong kind or has an unsafe picture, and is ignored outside email", () => {
+      const bad = { ...picture, image: { ...picture.image, src: "javascript:alert(1)" } };
+      const html = email(doc(tweet("123"), youtube("dQw4w9WgXcQ")), { previews: { "tweet:123": picture, "youtube:dQw4w9WgXcQ": bad } });
+      expect(html).toContain("View post on X");
+      expect(html).toContain("img.youtube.com");
+      expect(html).not.toContain("javascript:");
+      expect(rss(doc(tweet("123")), { previews: { "tweet:123": post } })).toBe(rss(doc(tweet("123"))));
+    });
+  });
+
   it("uses a YouTube thumbnail link for videos", () => {
     const html = email(doc(youtube("dQw4w9WgXcQ")));
     expect(html).toContain('src="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"');
@@ -221,6 +282,13 @@ describe("email document wrapper", () => {
     expect(html).toContain('width="600"');
     expect(html).toContain("max-width:600px");
     expect(html).toContain("<p>hi</p>");
+    expect(checkWellFormed(html)).toEqual([]);
+  });
+
+  it("puts the banner at the top of the column, as wide as the content, and centers the footer", () => {
+    const html = wrapEmailHtml("<p>hi</p>", { bannerHtml: "<b>site</b>", bannerColor: "red;x", footerHtml: "bye" });
+    expect(html).toMatch(/max-width:600px[^>]*><tr><td [^>]*bgcolor="#0f4a33"[^>]*><b>site<\/b><\/td><\/tr><tr><td [^>]*><p>hi/);
+    expect(html).toMatch(/text-align:center;[^>]*>bye/);
     expect(checkWellFormed(html)).toEqual([]);
   });
 
