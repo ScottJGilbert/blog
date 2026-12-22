@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, lte, newsletter, post, sql } from "@blog/db";
+import { and, count, desc, eq, inArray, lte, newsletter, post, sql, type DbOrTx } from "@blog/db";
 import { isContentEmpty } from "@blog/content";
 import type {
   CreateNewsletterInput,
@@ -15,6 +15,7 @@ import { HttpError, conflict, notFound } from "../../errors";
 import { audit } from "../../lib/audit";
 import { defuseTemplateTags } from "../../lib/text";
 import { iso } from "../admin/common";
+import { createMediaService } from "../media";
 import { ListmonkError } from "./listmonk";
 import { assertValidContent, contentFromPost, previewHtml, renderNewsletterHtml } from "./render";
 
@@ -61,6 +62,7 @@ export interface DueResult {
 
 export function createNewsletterService(deps: Deps) {
   const { db } = deps;
+  const media = createMediaService(deps);
   const provider = () => deps.newsletter;
   const isNoop = () => (provider().kind ?? "noop") === "noop";
 
@@ -126,6 +128,24 @@ export function createNewsletterService(deps: Deps) {
     }
   }
 
+  /**
+   * Run a save in a transaction with the editor's embedded `data:` images moved to storage first: mail clients do not show
+   * `data:` images, so the renderer drops them. The stored files are removed again when the save fails.
+   */
+  async function withStoredImages<T>(content: unknown, actor: Actor, save: (tx: DbOrTx, content: unknown) => Promise<T>): Promise<T> {
+    const ext = await media.externalizeDataImages(content);
+    try {
+      return await db.transaction(async (tx) => {
+        const result = await save(tx, ext.content);
+        await media.insertMediaRows(tx, ext.files, actor.id);
+        return result;
+      });
+    } catch (err) {
+      await media.discard(ext.files);
+      throw err;
+    }
+  }
+
   /** Atomically move one newsletter to `sending` (only from a sendable state). Returns null when somebody else got there first. */
   async function claim(id: string): Promise<Row | null> {
     const [row] = await db
@@ -172,7 +192,7 @@ export function createNewsletterService(deps: Deps) {
         postId = p.id;
       }
       if (content) assertValidContent(content);
-      const [row] = await db.transaction(async (tx) => {
+      const [row] = await withStoredImages(content, actor, async (tx, content) => {
         const created = await tx
           .insert(newsletter)
           .values({
@@ -209,15 +229,15 @@ export function createNewsletterService(deps: Deps) {
         // Post-mode editors send no body: rebuild it from the (possibly newly chosen) post, as `create` does.
         if (!next.content) next.content = contentFromPost(p, deps.config.siteUrl);
       }
-      const [row] = await db.transaction(async (tx) => {
+      const [row] = await withStoredImages(next.content, actor, async (tx, content) => {
         const updated = await tx
           .update(newsletter)
           .set({
             subject: next.subject,
             preheader: next.preheader,
-            content: next.content as Row["content"],
+            content: content as Row["content"],
             ...(input.postId !== undefined ? { postId: input.postId } : {}),
-            html: render(next),
+            html: render({ ...next, content }),
             updatedAt: sql`now()`,
           })
           .where(and(eq(newsletter.id, id), inArray(newsletter.status, [...EDITABLE])))

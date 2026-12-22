@@ -1,7 +1,7 @@
 /**
  * Regression tests from the adversarial security review. Each block names the weakness it pins down.
  */
-import { apiKey, auditLog, comment, eq, post, postEmbedding, session, sql, user, verification } from "@blog/db";
+import { apiKey, auditLog, comment, eq, newsletter, post, postEmbedding, session, sql, user, verification } from "@blog/db";
 import express from "express";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -746,8 +746,13 @@ describe("stored content is rendered safely (web, RSS and newsletter targets)", 
     const feed = (await anonAgent(t).get("/api/feed.xml").expect(200)).text;
     // the newsletter composer validates its content: keep only the nodes validation accepts
     const accepted = evil().root.children.filter((_, i) => ![0, 2, 7, 8, 9, 10].includes(i));
-    const nl = await admin.agent.post(`${API}/newsletters`).send({ subject: "Evil", content: { root: { ...evil().root, children: accepted } } });
+    const send = (children: unknown[]) => admin.agent.post(`${API}/newsletters`).send({ subject: "Evil", content: { root: { ...evil().root, children } } });
+    // an embedded image has to be storable, which an SVG is not
+    expect((await send(accepted)).status).toBe(422);
+    const nl = await send(accepted.filter((n) => n.type !== "image"));
     expect(nl.status).toBe(201);
+    // legacy row: everything, including the SVG and the nodes validation refuses
+    await t.db.update(newsletter).set({ content: evil() as never }).where(eq(newsletter.id, nl.body.data.id));
     const preview = (await admin.agent.post(`${API}/newsletters/${nl.body.data.id}/preview`).expect(200)).body.data.html as string;
     for (const [label, html] of [["web", detail.contentHtml as string], ["v1", v1.contentHtml as string], ["rss", feed], ["email", preview]] as const) {
       expect(html.length, label).toBeGreaterThan(50);

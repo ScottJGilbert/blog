@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Email design review</title>
+<meta name="claude:search" content="Review tool for a blog's newsletter and account emails. Shows each rendered email at phone, tablet and desktop widths, in light and dark. Click any element to pin a comment to it, then copy all comments as Markdown. Similar to Agentation or a design annotation tool.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#151b20);--ink:light-dark(#14191d,#eef2f4);--soft:light-dark(#56616a,#a3b0b9);--line:light-dark(#d3dadf,#34404a);--stage:light-dark(#c9dbe4,#0b1014);--on:light-dark(#14191d,#eef2f4);--on-ink:light-dark(#fff,#14191d);--pin:light-dark(#c2185b,#ff7eb0);--pin-ink:light-dark(#fff,#2b0615)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--pin);outline-offset:2px}
+button.main{background:var(--pin);border-color:var(--pin);color:var(--pin-ink);font-weight:650}
+button:disabled{opacity:.45;cursor:default}
+header{padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:20px;line-height:1.2}
+header p{margin:2px 0 10px;color:var(--soft);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:8px}
+.seg{display:flex}
+.seg button{border-radius:0;margin-left:-1px;font-size:14px;padding:0 12px;white-space:nowrap}
+.seg button:first-child{border-radius:8px 0 0 8px;margin-left:0}.seg button:last-child{border-radius:0 8px 8px 0}
+#emails{overflow-x:auto;gap:8px;padding:3px;margin:-3px}
+#emails button{flex:none;border-radius:8px;margin:0}
+[aria-pressed=true]{background:var(--on)!important;color:var(--on-ink);border-color:var(--on)!important}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px}
+#stage{overflow:auto;background:var(--stage);padding:16px 16px 60px}
+#frame{position:relative;margin:0 auto}
+iframe{display:block;border:0;background:#fff;transform-origin:0 0}
+#note{max-width:640px;margin:0 auto 10px;font-size:14px}
+#form{position:absolute;z-index:3;width:min(320px,100%);padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--line);box-shadow:0 8px 30px rgba(0,0,0,.35)}
+#form b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+textarea{width:100%;margin:8px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);resize:vertical}
+.acts{display:flex;gap:8px}
+aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-height:0}
+.top{padding:12px 16px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+.top h2{margin:0;font-size:16px}
+#list{flex:1;overflow:auto;margin:0;padding:0;list-style:none}
+#list li{padding:12px 16px;border-bottom:1px solid var(--line)}
+#list .n{display:inline-block;min-width:24px;height:24px;padding:0 5px;margin-right:6px;border-radius:12px;background:var(--pin);color:var(--pin-ink);font:700 13px/24px system-ui;text-align:center}
+#list small{display:block;margin-top:2px;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+#list p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#list button{font-size:14px;padding:0 10px}
+.empty{padding:16px;color:var(--soft);margin:0}
+#more{display:none}
+@media(max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  aside{border-left:0;border-top:1px solid var(--line);max-height:55dvh}
+  .top{grid-template-columns:1fr auto auto;align-items:center;padding:8px 12px}
+  #more{display:block}#whole{grid-column:1/-1;display:none}
+  aside:not(.open) #list,aside:not(.open) .empty,aside:not(.open) #manual{display:none}
+  aside.open #whole{display:block}
+  header p{display:none}header{padding:8px 12px}
+  .row{flex-wrap:nowrap;overflow-x:auto;padding:3px;margin:3px -3px 0}.row>*{flex:none}
+  #emails{overflow:visible}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Email design review</h1>
+  <p>Click anything in an email to comment on it. When you are done, copy the feedback and paste it into the chat.</p>
+  <div class="row"><div class="seg" id="emails" role="group" aria-label="Email"></div></div>
+  <div class="row">
+    <div class="seg" id="widths" role="group" aria-label="Width"></div>
+    <div class="seg" id="looks" role="group" aria-label="Appearance"></div>
+    <button id="images" aria-pressed="false">Block images</button>
+    <button id="mode" aria-pressed="true">Comment on click</button>
+  </div>
+</header>
+<main>
+  <div id="stage">
+    <p id="note" role="status"></p>
+    <div id="frame">
+      <iframe id="mail" title="Email"></iframe>
+      <form id="form" hidden>
+        <b id="target"></b>
+        <textarea id="comment" rows="3" aria-label="Comment" placeholder="What should change?"></textarea>
+        <div class="acts"><button class="main">Save</button><button type="button" id="cancel">Cancel</button></div>
+      </form>
+    </div>
+  </div>
+  <aside id="side">
+    <div class="top">
+      <h2 id="count"></h2>
+      <button id="more" aria-expanded="false">Show</button>
+      <button class="main" id="copy">Copy feedback</button>
+      <button id="whole">Comment on the whole email</button>
+      <textarea id="manual" rows="5" hidden readonly aria-label="Feedback as Markdown"></textarea>
+    </div>
+    <p class="empty" id="empty">No comments yet. They stay in this browser until you delete them.</p>
+    <ol id="list"></ol>
+  </aside>
+</main>
+<script>
+{
+  const EMAILS = /*EMAILS*/[];
+  const WIDTHS = [[320, "Small phone 320"], [390, "Phone 390"], [768, "Tablet 768"], [1100, "Desktop 1100"]];
+  const LOOKS = [["light", "Light"], ["dark", "Dark"], ["inverted", "Dark, forced"]];
+  const KEY = "email-review-1";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const frame = $("mail");
+  const known = (id) => EMAILS.some((e) => e.id === id);
+
+  let s = { comments: [], draft: null, view: {} };
+  try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+  const v = Object.assign({ email: EMAILS[0].id, width: 390, look: "light", images: true, commenting: true }, s.view);
+  if (known(location.hash.slice(1))) v.email = location.hash.slice(1);
+  if (!known(v.email)) v.email = EMAILS[0].id;
+  let height = 600, overflow = 0, scale = 1, loaded = "";
+  const save = () => { s.view = v; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
+  const send = (m) => frame.contentWindow.postMessage({ review: true, ...m }, "*");
+  const nameOf = (id) => EMAILS.find((e) => e.id === id)?.name ?? id;
+  const lookOf = (id) => LOOKS.find((l) => l[0] === id)?.[1] ?? id;
+
+  const seg = (id, items, key) => {
+    $(id).innerHTML = items.map(([val, label]) => `<button data-v="${val}">${esc(label)}</button>`).join("");
+    $(id).onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      v[key] = typeof v[key] === "number" ? Number(b.dataset.v) : b.dataset.v;
+      closeForm();
+      if (key === "email") $("stage").scrollTop = 0;
+      draw();
+    };
+  };
+  seg("emails", EMAILS.map((e) => [e.id, e.name]), "email");
+  seg("widths", WIDTHS, "width");
+  seg("looks", LOOKS, "look");
+
+  function layout() {
+    const room = $("stage").clientWidth - 32;
+    scale = Math.min(1, room / v.width);
+    frame.style.width = `${v.width}px`;
+    frame.style.height = `${height}px`;
+    frame.style.transform = `scale(${scale})`;
+    $("frame").style.width = `${v.width * scale}px`;
+    $("frame").style.height = `${height * scale}px`;
+    const notes = [];
+    if (scale < 1) notes.push(`Shown at ${Math.round(scale * 100)}% to fit.`);
+    if (overflow > 0) notes.push(`This email is ${overflow}px wider than the screen.`);
+    if (v.look === "dark") notes.push("Dark mode in apps that leave colors to the email, such as Apple Mail.");
+    if (v.look === "inverted") notes.push("An imitation of apps that turn light emails dark themselves, such as Gmail on a phone.");
+    $("note").textContent = notes.join(" ");
+    if (s.draft) place();
+  }
+  function pushState() {
+    send({ type: "state", commenting: v.commenting, look: v.look, images: v.images, pins: s.comments.flatMap((c, i) => (c.email === v.email && c.selector ? [{ id: c.id, n: i + 1, selector: c.selector }] : [])) });
+  }
+  function draw() {
+    for (const [id, key] of [["emails", "email"], ["widths", "width"], ["looks", "look"]]) for (const b of $(id).children) b.setAttribute("aria-pressed", String(b.dataset.v === String(v[key])));
+    $("images").setAttribute("aria-pressed", String(!v.images));
+    $("mode").setAttribute("aria-pressed", String(v.commenting));
+    if (loaded !== v.email) {
+      loaded = v.email;
+      frame.src = `emails/${v.email}.html`;
+      frame.title = `Email: ${nameOf(v.email)}`;
+      history.replaceState(null, "", `#${v.email}`);
+    } else pushState();
+    const n = s.comments.length;
+    $("count").textContent = n === 1 ? "1 comment" : `${n} comments`;
+    $("copy").disabled = !n;
+    $("empty").hidden = n > 0;
+    $("list").innerHTML = s.comments.map((c, i) => `<li><span class="n">${i + 1}</span><b>${esc(nameOf(c.email))}</b>
+      <small>${c.width}px, ${esc(lookOf(c.look))}. ${c.selector ? `&lt;${esc(c.tag)}&gt; ${esc(c.text)}` : "Whole email"}</small><p>${esc(c.comment)}</p>
+      <div class="acts"><button data-do="show" data-id="${c.id}">Show</button><button data-do="edit" data-id="${c.id}">Edit</button><button data-do="delete" data-id="${c.id}">Delete</button></div></li>`).join("");
+    layout();
+    save();
+  }
+
+  // the comment being written is s.draft: it survives a reload
+  function place() {
+    const r = s.draft.rect ?? { x: 0, y: 0, w: 0, h: 0 };
+    const f = $("form"), full = v.width * scale;
+    f.style.left = `${Math.max(0, Math.min(r.x * scale, full - f.offsetWidth))}px`;
+    f.style.top = `${(r.y + r.h) * scale + 8}px`;
+  }
+  function openForm() {
+    const d = s.draft;
+    $("target").textContent = d.selector ? d.text || `<${d.tag}>` : "The whole email";
+    $("comment").value = d.comment ?? "";
+    $("form").hidden = false;
+    place();
+    $("form").scrollIntoView({ block: "nearest" });
+    $("comment").focus({ preventScroll: true });
+    save();
+  }
+  function closeForm() {
+    s.draft = null;
+    $("form").hidden = true;
+    send({ type: "clear" });
+    save();
+  }
+  const context = () => ({ email: v.email, width: v.width, look: v.look, images: v.images });
+  function edit(c) { s.draft = { ...c }; openForm(); }
+  function goTo(c) { Object.assign(v, { email: c.email, width: c.width, look: c.look, images: c.images }); draw(); }
+
+  $("comment").oninput = (e) => { if (s.draft) { s.draft.comment = e.target.value; save(); } };
+  $("comment").onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) $("form").requestSubmit(); if (e.key === "Escape") closeForm(); };
+  $("cancel").onclick = closeForm;
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    const text = $("comment").value.trim();
+    if (!text || !s.draft) return;
+    const c = { ...s.draft, comment: text };
+    if (c.id) s.comments = s.comments.map((x) => (x.id === c.id ? c : x));
+    else s.comments.push({ ...c, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) });
+    closeForm();
+    draw();
+  };
+  let pending = null; // what to do once the right email is on screen
+  $("list").onclick = (e) => {
+    const b = e.target.closest("button");
+    const c = b && s.comments.find((x) => x.id === b.dataset.id);
+    if (!c) return;
+    closeForm();
+    if (b.dataset.do === "delete") { s.comments = s.comments.filter((x) => x !== c); return draw(); }
+    const act = () => {
+      if (c.selector) send({ type: "show", selector: c.selector });
+      if (b.dataset.do === "edit") edit(c);
+    };
+    if (loaded === c.email) { goTo(c); setTimeout(act, 80); } else { pending = act; goTo(c); }
+  };
+  $("whole").onclick = () => { s.draft = { ...context(), selector: null }; $("stage").scrollTop = 0; openForm(); };
+  $("images").onclick = () => { v.images = !v.images; draw(); };
+  $("mode").onclick = () => { v.commenting = !v.commenting; closeForm(); draw(); };
+  $("more").onclick = () => { const open = $("side").classList.toggle("open"); $("more").textContent = open ? "Hide" : "Show"; $("more").setAttribute("aria-expanded", String(open)); };
+
+  function markdown() {
+    const out = [`# Email design feedback (${s.comments.length})`];
+    for (const e of EMAILS) {
+      const mine = s.comments.map((c, i) => [c, i + 1]).filter(([c]) => c.email === e.id);
+      if (!mine.length) continue;
+      out.push(`\n## ${e.name} (\`${e.id}\`)`);
+      for (const [c, n] of mine) {
+        out.push(`\n### ${n}. ${c.selector ? `\`<${c.tag}>\` ${c.text ? `"${c.text}"` : ""}` : "Whole email"}`.trimEnd());
+        out.push(`- Seen at: ${c.width}px, ${lookOf(c.look).toLowerCase()}${c.images ? "" : ", images blocked"}`);
+        if (c.section) out.push(`- Under heading: ${c.section}`);
+        if (c.selector) out.push(`- Element: \`${c.selector}\``);
+        out.push(`- Comment: ${c.comment.replace(/\n/g, "\n  ")}`);
+      }
+    }
+    return out.join("\n") + "\n";
+  }
+  $("copy").onclick = async () => {
+    const md = markdown();
+    try {
+      await navigator.clipboard.writeText(md);
+      $("copy").textContent = "Copied";
+      setTimeout(() => ($("copy").textContent = "Copy feedback"), 1600);
+    } catch {
+      $("side").classList.add("open");
+      $("manual").hidden = false;
+      $("manual").value = md;
+      $("manual").select();
+    }
+  };
+
+  let restored = false;
+  addEventListener("message", (e) => {
+    if (e.source !== frame.contentWindow || !e.data?.review) return;
+    const m = e.data;
+    if (m.type === "ready") {
+      pushState();
+      if (!restored && s.draft?.email === v.email) openForm();
+      restored = true;
+      if (pending) { setTimeout(pending, 150); pending = null; }
+    } else if (m.type === "size") { height = m.height; overflow = m.overflow; layout(); }
+    else if (m.type === "pick") {
+      const { rect, selector, tag, text, section } = m;
+      s.draft = { ...context(), rect, selector, tag, text, section, comment: s.draft && !s.draft.id ? s.draft.comment : "" };
+      openForm();
+    } else if (m.type === "open") { const c = s.comments.find((x) => x.id === m.id); if (c) edit(c); }
+    else if (m.type === "cancel") closeForm();
+    else if (m.type === "at") $("stage").scrollTo({ top: Math.max(0, m.rect.y * scale - 80) });
+  });
+  addEventListener("hashchange", () => { const id = location.hash.slice(1); if (known(id) && id !== v.email) { v.email = id; closeForm(); draw(); } });
+  addEventListener("claude:export", (e) => e.detail.setRows?.("#list", s.comments.map((c, i) => ({ "#": i + 1, Email: nameOf(c.email), Width: c.width, Element: c.selector ?? "whole email", Comment: c.comment }))));
+  const ro = new ResizeObserver(layout);
+  ro.observe($("stage"));
+  draw();
+}
+</script>
+</body>
+</html>

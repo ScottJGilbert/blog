@@ -9,6 +9,9 @@ const MONO = "Menlo,Consolas,Monaco,'Courier New',monospace";
 /** Side padding of the content column, and the widest thing that fits in the default 600px document. */
 export const EMAIL_GUTTER_PX = 16;
 export const EMAIL_CONTENT_PX = 600 - 2 * EMAIL_GUTTER_PX;
+/** Padding and borders, left and right, of a table cell and of a collapsible box. */
+export const EMAIL_CELL_INSET_PX = 18;
+export const EMAIL_COLLAPSIBLE_INSET_PX = 22;
 /** The one class in email output: `wrapEmailHtml` stacks these cells on small screens; without it they stay side by side. */
 export const EMAIL_COLUMN_CLASS = "email-col";
 
@@ -46,6 +49,13 @@ export const EMAIL = {
   th: "border:1px solid #bbbbbb;padding:6px 8px;vertical-align:top;text-align:left;background-color:#f2f3f5;font-weight:700",
   td: "border:1px solid #bbbbbb;padding:6px 8px;vertical-align:top;text-align:left",
   img: "display:inline-block;max-width:100%;height:auto;border:0;outline:none;text-decoration:none",
+  // block, so no gap opens below it; the black behind the thumbnail merges with the bars YouTube bakes into it
+  embed: "width:100%;margin:0 0 16px 0;border:1px solid #d5d8dd;border-collapse:collapse",
+  embedThumbCell: "padding:0;background-color:#000000;text-align:center",
+  embedThumb: "display:block;width:100%;height:auto;border:0;outline:none;text-decoration:none;max-width:100%",
+  embedCell: "padding:12px 14px;text-align:left;line-height:1.5",
+  embedLabel: "font-size:13px;color:#65676b",
+  embedLink: "color:#216fdb;text-decoration:underline;font-weight:700",
   figure: "margin:0 0 16px 0;text-align:center",
   figcaption: "margin:6px 0 0 0;font-size:13px;line-height:1.4;color:#65676b",
   layoutTable: "width:100%;table-layout:fixed;margin:0 0 16px 0;border-collapse:collapse",

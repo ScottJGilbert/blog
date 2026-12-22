@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "echo skip",
     "test": "vitest run --passWithNoTests",
-    "make-admin": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env src/scripts/make-admin.ts"
+    "make-admin": "tsx --env-file-if-exists=../../.env --env-file-if-exists=.env src/scripts/make-admin.ts",
+    "email-review": "tsx scripts/email-review/build.ts"
   },
   "dependencies": {
     "@blog/content": "workspace:*",

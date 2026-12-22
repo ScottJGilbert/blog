@@ -486,9 +486,9 @@ Output is an HTML **fragment** (no `<html>`/`<body>`). For `web`, wrap it in a c
 | link / autolink | `<a>` (+ `target`/`rel` if external) | `<a style>` | `<a rel>` | link text |
 | code | `<pre class data-gutter>` + token spans | `<pre style>` + token spans | `<pre>` text | verbatim |
 | table | scroll wrapper + `<table class>` | `<table style>` | `<table>` | rows `a \| b` |
-| image | `<img>` / `<figure>` | `<img style>` / `<div>` caption | `<img>` / `<figure>` | alt + caption |
+| image | `<img>` / `<figure>` | `<img style>` with a `width` no larger than the space it is in (also when the size is unknown) / `<div>` caption | `<img>` / `<figure>` | alt + caption |
 | equation | KaTeX | `<code>` LaTeX | `<code>` LaTeX | LaTeX |
-| youtube / tweet / figma | lazy iframe (or link) | link (YouTube: thumbnail) | link | – |
+| youtube / tweet / figma | lazy iframe (or link) | bordered box: what it is + link (YouTube: thumbnail) | link | – |
 | layout | CSS grid | presentation table | sequential `<div>`s | in order |
 | collapsible | `<details>` | expanded block | expanded block | title + content |
 | datetime | `<time class>` | `<time>` | `<time>` | label |

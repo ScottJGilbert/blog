@@ -68,7 +68,7 @@ import type {
   WarningCode,
   YouTubeNode,
 } from "../types";
-import { EMAIL, EMAIL_COLUMN_CLASS, EMAIL_CONTENT_PX, EMAIL_INDENT_PX, EMAIL_MAX_INDENT } from "./email-styles";
+import { EMAIL, EMAIL_CELL_INSET_PX, EMAIL_COLLAPSIBLE_INSET_PX, EMAIL_COLUMN_CLASS, EMAIL_CONTENT_PX, EMAIL_INDENT_PX, EMAIL_MAX_INDENT } from "./email-styles";
 import { renderKatex } from "./katex";
 
 type N = ContentNode & Record<string, unknown>;
@@ -90,6 +90,8 @@ class Renderer {
   private headings: Map<ContentNode, HeadingInfo>;
   private listDepth = 0;
   private cellDepth = 0;
+  /** Email: widest an image can be where we are (px), for clients that go by the `width` attribute. */
+  private room = EMAIL_CONTENT_PX;
 
   constructor(
     private doc: Content,
@@ -272,6 +274,17 @@ class Renderer {
     return "";
   }
 
+  /** Render something that has only `px` of width to itself. */
+  private within(px: number, render: () => string): string {
+    const outer = this.room;
+    this.room = Math.max(1, Math.floor(px));
+    try {
+      return render();
+    } finally {
+      this.room = outer;
+    }
+  }
+
   private implicitParagraph(inner: string): string {
     return `<p${this.cls(THEME.paragraph)}${this.style(this.em(EMAIL.p))}>${inner}</p>`;
   }
@@ -450,14 +463,15 @@ class Renderer {
     else if (fmt === "right") classes.push(THEME.tableAlignmentRight);
 
     let body = "";
-    rows.forEach((row, rowIndex) => {
+    const columns = Math.max(1, ...rows.map((r) => kidsOf(r).reduce((n, c) => n + Math.max(1, (c as TableCellNode).colSpan || 1), 0)));
+    rows.forEach((row) => {
       const h = safePx(row.height, 2000);
       const cells = kidsOf(row).filter((c) => typeOf(c) === "tablecell") as TableCellNode[];
       let tr = "";
       // email: the editor's pixel widths become shares, so the proportions hold on any screen
       const shares = this.email && colWidths.length === cells.length && cells.every((c) => !(c.colSpan > 1) && !(c.rowSpan > 1)) ? columnShares(colWidths) : [];
       cells.forEach((cell, i) => {
-        tr += this.tableCell(cell, rowIndex, node.rowStriping === true, shares[i]);
+        tr += this.tableCell(cell, columns, shares[i]);
       });
       body += `<tr${this.style(h !== null && `height:${h}px`)}>${tr}</tr>`;
     });
@@ -466,7 +480,7 @@ class Renderer {
     return this.web ? `<div class="${THEME.tableScrollableWrapper}" tabindex="0">${table}</div>` : table;
   }
 
-  private tableCell(cell: TableCellNode, _rowIndex: number, _striping: boolean, share?: number): string {
+  private tableCell(cell: TableCellNode, columns: number, share?: number): string {
     const header = typeof cell.headerState === "number" && cell.headerState !== 0;
     const tag = header ? "th" : "td";
     const attrs: string[] = [];
@@ -493,7 +507,8 @@ class Renderer {
     this.cellDepth += 1;
     let inner: string;
     try {
-      inner = this.blocks(kidsOf(cell));
+      const room = (this.room * (share ?? 100 / columns) * (cell.colSpan > 1 ? cell.colSpan : 1)) / 100;
+      inner = this.within(room - EMAIL_CELL_INSET_PX, () => this.blocks(kidsOf(cell)));
     } finally {
       this.cellDepth -= 1;
     }
@@ -518,10 +533,12 @@ class Renderer {
     // email: table columns
     const widths = columnPercents(grid, items.length);
     const cells = items
-      .map(
-        (it, i) =>
-          `<td class="${EMAIL_COLUMN_CLASS}" valign="top" width="${widths[i]}%" style="${EMAIL.layoutCell};width:${widths[i]}%;padding:0 ${i < items.length - 1 ? 8 : 0}px 0 ${i > 0 ? 8 : 0}px">${this.blocks(kidsOf(it))}</td>`,
-      )
+      .map((it, i) => {
+        const right = i < items.length - 1 ? 8 : 0;
+        const left = i > 0 ? 8 : 0;
+        const inner = this.within((this.room * widths[i]!) / 100 - left - right, () => this.blocks(kidsOf(it)));
+        return `<td class="${EMAIL_COLUMN_CLASS}" valign="top" width="${widths[i]}%" style="${EMAIL.layoutCell};width:${widths[i]}%;padding:0 ${right}px 0 ${left}px">${inner}</td>`;
+      })
       .join("");
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${EMAIL.layoutTable}"><tr>${cells}</tr></table>`;
   }
@@ -532,7 +549,8 @@ class Renderer {
     const contents = kids.filter((k) => typeOf(k) === "collapsible-content");
     const others = kids.filter((k) => typeOf(k) !== "collapsible-title" && typeOf(k) !== "collapsible-content");
     const titleHtml = title ? this.inline(kidsOf(title)) : "";
-    const bodyHtml = contents.map((c) => this.blocks(kidsOf(c))).join("") + (others.length ? this.blocks(others) : "");
+    const body = () => contents.map((c) => this.blocks(kidsOf(c))).join("") + (others.length ? this.blocks(others) : "");
+    const bodyHtml = this.within(this.room - EMAIL_COLLAPSIBLE_INSET_PX, body);
     if (this.web) {
       return (
         `<details class="${THEME.collapsible.container}"${node.open === false ? "" : " open"}>` +
@@ -570,12 +588,16 @@ class Renderer {
       return alt ? `<span>${escapeText(alt)}</span>` : "";
     }
     const attrs: string[] = [`src="${escapeAttr(safe.href)}"`, `alt="${escapeAttr(alt)}"`];
-    // Outlook ignores max-width and goes by the attributes, so they must not exceed the email's column
-    const scale = this.email && img.width > EMAIL_CONTENT_PX ? EMAIL_CONTENT_PX / img.width : 1;
-    if (img.width > 0 && Number.isFinite(img.width)) attrs.push(`width="${Math.round(img.width * scale)}"`);
+    // Outlook ignores max-width and goes by the attributes: they must be there, and not exceed the space the image has.
+    // Everyone else goes by the style: fill the space (also once columns are stacked), or keep an unknown size natural.
+    const sized = img.width > 0 && Number.isFinite(img.width);
+    const scale = this.email && sized && img.width > this.room ? this.room / img.width : 1;
+    if (sized) attrs.push(`width="${Math.round(img.width * scale)}"`);
+    else if (this.email) attrs.push(`width="${this.room}"`);
+    const fit = scale < 1 ? ";width:100%" : sized ? "" : ";width:auto";
     if (img.height > 0 && Number.isFinite(img.height)) attrs.push(`height="${Math.round(img.height * scale)}"`);
     if (this.web) attrs.push('loading="lazy"', 'decoding="async"');
-    attrs.push(`style="${this.email ? EMAIL.img : "max-width:100%;height:auto"}"`);
+    attrs.push(`style="${this.email ? EMAIL.img + fit : "max-width:100%;height:auto"}"`);
     if (this.web) attrs.push(`class="${BCF_CLASS.image}"`);
     const imgTag = `<img ${attrs.join(" ")}>`;
     if (!this.imageHasFigure(img)) return imgTag;
@@ -641,14 +663,26 @@ class Renderer {
     );
   }
 
-  private embedLink(href: string, label: string, opts: { thumb?: string; alt?: string } = {}): string {
-    const body = opts.thumb
-      ? `<img src="${escapeAttr(opts.thumb)}" alt="${escapeAttr(opts.alt ?? label)}" width="560" style="${EMAIL.img}"><br>${escapeHtml(label)}`
-      : escapeHtml(label);
+  private embedLink(href: string, label: string, card: { kind: string; thumb?: { src: string; width: number; height: number } }): string {
+    if (this.email) return this.embedCard(href, label, card);
     const rel = this.web || this.rss ? ' rel="noopener noreferrer nofollow"' : "";
     const target = this.web ? ' target="_blank"' : "";
-    const a = `<a href="${escapeAttr(href)}"${target}${rel}${this.cls(THEME.link)}${this.style(this.em(EMAIL.link))}>${body}</a>`;
-    return `<p${this.cls(THEME.paragraph)}${this.style(this.em(EMAIL.p))}>${a}</p>`;
+    const a = `<a href="${escapeAttr(href)}"${target}${rel}${this.cls(THEME.link)}>${escapeHtml(label)}</a>`;
+    return `<p${this.cls(THEME.paragraph)}>${a}</p>`;
+  }
+
+  /** Mail clients strip iframes: a bordered box that names what is embedded, with a still picture when there is one. */
+  private embedCard(href: string, label: string, { kind, thumb }: Parameters<Renderer["embedLink"]>[2]): string {
+    const url = escapeAttr(href);
+    const width = this.room - 2; // the border
+    const picture = thumb
+      ? `<tr><td style="${EMAIL.embedThumbCell}"><a href="${url}"><img src="${escapeAttr(thumb.src)}" alt="${escapeAttr(label)}" width="${width}" height="${Math.round((width * thumb.height) / thumb.width)}" style="${EMAIL.embedThumb}"></a></td></tr>`
+      : "";
+    return (
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${EMAIL.embed}">${picture}` +
+      `<tr><td style="${EMAIL.embedCell}"><span style="${EMAIL.embedLabel}">${escapeHtml(kind)}</span><br>` +
+      `<a href="${url}" style="${EMAIL.embedLink}">${escapeHtml(label)}</a></td></tr></table>`
+    );
   }
 
   private youtube(node: YouTubeNode): string {
@@ -665,7 +699,7 @@ class Renderer {
         node,
       });
     }
-    return this.embedLink(youtubeWatchUrl(id), "Watch on YouTube", this.email ? { thumb: youtubeThumbnailUrl(id), alt: "Watch on YouTube" } : {});
+    return this.embedLink(youtubeWatchUrl(id), "Watch on YouTube", { kind: "Video", thumb: { src: youtubeThumbnailUrl(id), width: 480, height: 360 } });
   }
 
   private figma(node: FigmaNode): string {
@@ -681,7 +715,7 @@ class Renderer {
         node,
       });
     }
-    return this.embedLink(figmaFileUrl(id), "View the Figma file");
+    return this.embedLink(figmaFileUrl(id), "View the Figma file", { kind: "Figma design" });
   }
 
   private tweet(node: TweetNode): string {
@@ -696,7 +730,7 @@ class Renderer {
         node,
       });
     }
-    return this.embedLink(tweetUrl(id), "View post on X");
+    return this.embedLink(tweetUrl(id), "View post on X", { kind: "Post on X" });
   }
 
   /* ----------------------------- inline ----------------------------- */

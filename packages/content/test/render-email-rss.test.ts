@@ -150,6 +150,32 @@ describe("email target specifics", () => {
     expect(html).not.toContain("<figure");
   });
 
+  const img = (html: string) => /<img[^>]*>/.exec(html)![0];
+
+  it("gives an image of unknown size (every post cover) a width attribute: Outlook would show it at its full size", () => {
+    const html = email(doc(p(image("https://img.example.com/a.png", "A"))));
+    expect(img(html)).toContain('width="568" style=');
+    expect(img(html)).toContain("max-width:100%;");
+    expect(img(html)).toContain("width:auto"); // everywhere else it keeps its natural size
+  });
+
+  it("sizes images to the column, table cell or box they are in, not to the whole email", () => {
+    const wide = p(image("https://img.example.com/a.png", "A", { width: 1200, height: 600 }));
+    const inColumn = img(email(doc(layout("1fr 1fr", [wide], [p(t("b"))]))));
+    expect(inColumn).toContain('width="276" height="138"');
+    expect(inColumn).toContain("width:100%"); // fills the row again once columns are stacked
+    expect(img(email(doc(table([tr(cell([wide]), cell([p(t("b"))]))]))))).toContain('width="266"');
+    expect(img(email(doc(collapsible("T", [wide]))))).toContain('width="546"');
+    expect(img(email(doc(layout("1fr 1fr", [p(t("a"))], [p(t("b"))]), wide)))).toContain('width="568"');
+  });
+
+  it("shows embeds as boxes that say what they are, with nothing a mail client strips", () => {
+    const html = email(doc(youtube("dQw4w9WgXcQ"), tweet("123"), figma("AbCdEfGhIjKlMnOpQrStUv")));
+    for (const kind of ["Video", "Post on X", "Figma design"]) expect(html).toContain(`>${kind}</span>`);
+    expect(html.match(/<table role="presentation"/g)).toHaveLength(3);
+    expect(img(html)).toContain('width="566" height="425"');
+  });
+
   it("uses a YouTube thumbnail link for videos", () => {
     const html = email(doc(youtube("dQw4w9WgXcQ")));
     expect(html).toContain('src="https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg"');
