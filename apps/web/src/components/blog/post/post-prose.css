@@ -290,7 +290,8 @@
 .post-prose .ViewerTheme__embedBlocked button {
   min-height: 2.75rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-hover);
+  /* the darker accent: plain accent is too faint on the box's background in the engineering theme */
   text-decoration: underline;
   text-underline-offset: 4px;
 }

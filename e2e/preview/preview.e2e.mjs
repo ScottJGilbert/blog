@@ -107,7 +107,7 @@ const cid = r.json?.data?.id;
 r = await req(`/api/posts/${first.slug}/comments`, { jar: rj }); ok("comments list private cache", r.status === 200 && /no-store|private/.test(r.headers.get("cache-control") ?? ""), r.headers.get("cache-control"));
 if (cid) { r = await req(`/api/comments/${cid}`, { method: "DELETE", jar: rj }); ok("delete own comment", r.status === 204, r.status); }
 // newsletter
-r = await req("/api/newsletter/subscribe", { method: "POST", body: { email: `delivered+e2e-${Date.now()}@resend.dev`, source: "e2e" } }); ok("newsletter subscribe 202", r.status === 202, r.status + " " + r.text?.slice(0, 120));
+r = await req("/api/me/subscription", { jar: aj }); ok("newsletter status is known", r.status === 200 && ["subscribed", "not_subscribed", "blocked"].includes(r.json?.data?.status), r.status + " " + r.text?.slice(0, 120));
 // api keys + v1 comments
 r = await req("/api/admin/api-keys", { method: "POST", jar: aj, body: { name: "e2e", scopes: ["posts:read", "comments:read"] } }); ok("create api key", r.status === 201 && r.json?.data?.key?.startsWith("blg_"), r.status + " " + r.text?.slice(0, 100));
 const key = r.json?.data?.key; const kid = r.json?.data?.id;

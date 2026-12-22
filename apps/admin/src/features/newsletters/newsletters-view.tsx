@@ -54,7 +54,7 @@ export function NewslettersView() {
     <>
       <PageHeader
         title="Newsletters"
-        description="Compose, preview and send newsletters to confirmed subscribers."
+        description="Compose, preview and send newsletters to subscribers."
         actions={
           <Button variant="primary" onClick={() => setCreateOpen(true)} icon={<LuPlus aria-hidden className="size-4" />}>
             New newsletter

@@ -71,7 +71,7 @@ function assertSafe(html: string, target: string, ctx: string) {
           [
             "color", "background-color", "font-size", "font-family", "text-align", "font-style", "font-weight", "text-decoration",
             // properties the renderer itself emits (never from content strings)
-            "padding-inline-start", "margin-left", "margin", "line-height", "width", "height", "max-width", "vertical-align", "aspect-ratio",
+            "padding-inline-start", "margin-left", "margin", "line-height", "width", "height", "max-width", "vertical-align", "table-layout", "aspect-ratio",
             "border", "grid-template-columns", "white-space", "border-collapse", "padding", "background", "border-left", "border-radius", "font-weight",
             "font-family", "font-size", "text-transform", "border-top", "color", "display", "outline", "text-decoration", "list-style-type",
             "word-break", "overflow", "text-align", "mso-hide", "opacity", "max-height", "-webkit-text-size-adjust", "text-decoration",

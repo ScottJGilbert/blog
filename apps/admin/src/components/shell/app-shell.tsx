@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { LuChevronDown, LuExternalLink, LuLogOut, LuMenu, LuMonitor, LuMoon, LuSun } from "react-icons/lu";
 import type { Me } from "@blog/shared";
 import { IconButton } from "@/components/ui/button";
+import { markSignedInOnSite } from "@/lib/auth-hint";
 import { Dialog } from "@/components/ui/dialog";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/components/ui/toast";
@@ -95,6 +96,8 @@ function UserMenu({ me }: { me: Me }) {
 export function AppShell({ me, children }: { me: Me; children: ReactNode }) {
   const pathname = usePathname();
   const [drawer, setDrawer] = useState(false);
+
+  useEffect(markSignedInOnSite, []);
 
   useEffect(() => {
     // Close the mobile drawer after navigating.

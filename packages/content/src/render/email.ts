@@ -3,7 +3,7 @@
  */
 import { escapeHtml } from "../escape";
 import type { ContentInput, RenderOptions } from "../types";
-import { EMAIL } from "./email-styles";
+import { EMAIL, EMAIL_COLUMN_CLASS, EMAIL_GUTTER_PX } from "./email-styles";
 import { renderContent } from "./html";
 
 export interface EmailDocumentOptions {
@@ -25,6 +25,9 @@ export interface EmailDocumentOptions {
 
 const SAFE_COLOR = /^#[0-9a-f]{3,8}$/i;
 
+/** Progressive enhancement only: columns sit one below the other on phones. */
+const STYLE = `@media only screen and (max-width:600px){ .${EMAIL_COLUMN_CLASS}{display:block !important;width:100% !important;padding:0 !important} }`;
+
 /** Wrap an email-target fragment into a complete HTML document. */
 export function wrapEmailHtml(fragment: string, opts: EmailDocumentOptions = {}): string {
   const width = Math.min(Math.max(Math.floor(opts.maxWidth ?? 600), 280), 800);
@@ -37,13 +40,13 @@ export function wrapEmailHtml(fragment: string, opts: EmailDocumentOptions = {})
     `<!DOCTYPE html><html lang="${lang}" xmlns="http://www.w3.org/1999/xhtml"><head>` +
     `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">` +
-    `<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>${escapeHtml(opts.title ?? "")}</title></head>` +
+    `<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>${escapeHtml(opts.title ?? "")}</title><style>${STYLE}</style></head>` +
     `<body style="margin:0;padding:0;background-color:${bg};-webkit-text-size-adjust:100%">${preheader}` +
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${bg}"><tr><td align="center" style="padding:24px 12px">` +
-    `<table role="presentation" width="${width}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${width}px;background-color:#ffffff;border-radius:8px">` +
-    `<tr><td style="padding:24px 28px;font-family:${EMAIL.font};font-size:16px;line-height:1.6;color:#1f2a37">${fragment}</td></tr>` +
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed;background-color:${bg}"><tr><td align="center" style="padding:12px 0">` +
+    `<table role="presentation" width="${width}" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:${width}px;table-layout:fixed;background-color:#ffffff">` +
+    `<tr><td style="padding:20px ${EMAIL_GUTTER_PX}px;font-family:${EMAIL.font};font-size:16px;line-height:1.6;word-wrap:break-word;overflow-wrap:break-word;color:#1f2a37">${fragment}</td></tr>` +
     (opts.footerHtml
-      ? `<tr><td style="padding:16px 28px 24px;font-family:${EMAIL.font};font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb">${opts.footerHtml}</td></tr>`
+      ? `<tr><td style="padding:12px ${EMAIL_GUTTER_PX}px 20px;font-family:${EMAIL.font};word-wrap:break-word;font-size:12px;line-height:1.5;color:#6b7280;border-top:1px solid #e5e7eb">${opts.footerHtml}</td></tr>`
       : "") +
     `</table></td></tr></table></body></html>`
   );

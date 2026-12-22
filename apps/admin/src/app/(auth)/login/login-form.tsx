@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FormError } from "@/components/ui/form";
 import { api } from "@/lib/api";
 import { authClient } from "@/lib/auth-client";
+import { markSignedInOnSite } from "@/lib/auth-hint";
 import { withBase } from "@/lib/base-path";
 import { fieldErrorsFromZod, type FieldErrors } from "@/lib/errors";
 import { NotAuthorised } from "./not-authorised";
@@ -51,6 +52,7 @@ export function LoginForm({ next, notice }: { next: string; notice: string | nul
         );
         return;
       }
+      markSignedInOnSite();
       const me = await api.me();
       if (me.role !== "admin") {
         setDenied({ name: me.name, email: me.email });

@@ -1,6 +1,6 @@
 import { LuMailPlus } from "react-icons/lu";
 import { PageContainer } from "@/components/layout/PageContainer";
-import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { NewsletterCard } from "@/components/newsletter/NewsletterCard";
 
 export default function NewsletterCta() {
   return (
@@ -14,10 +14,9 @@ export default function NewsletterCta() {
           className="absolute -top-5 -right-1 z-10 size-12 rotate-12 rounded-full bg-bg p-3 text-accent shadow-card sm:-right-3"
         />
         <div className="rotate-1">
-          <NewsletterSignup
-            source="home"
+          <NewsletterCard
             title="Don’t miss the next one ✉️"
-            description="Be the first to hear about new posts, recipes, and other updates. You’ll need a free account to subscribe."
+            description="Be the first to hear about new posts, recipes, and other updates."
             className="border-0 shadow-none"
           />
         </div>

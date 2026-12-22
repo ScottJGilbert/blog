@@ -68,7 +68,7 @@ import type {
   WarningCode,
   YouTubeNode,
 } from "../types";
-import { EMAIL } from "./email-styles";
+import { EMAIL, EMAIL_COLUMN_CLASS, EMAIL_CONTENT_PX, EMAIL_INDENT_PX, EMAIL_MAX_INDENT } from "./email-styles";
 import { renderKatex } from "./katex";
 
 type N = ContentNode & Record<string, unknown>;
@@ -153,7 +153,7 @@ class Renderer {
     const fmt = typeof n.format === "string" ? n.format : "";
     if (fmt === "center" || fmt === "right" || fmt === "justify" || fmt === "end") parts.push(`text-align:${fmt}`);
     const indent = typeof n.indent === "number" ? Math.min(Math.max(0, Math.floor(n.indent)), MAX_INDENT) : 0;
-    if (indent > 0) parts.push(this.email ? `margin-left:${indent * INDENT_PX}px` : `padding-inline-start:${indent * INDENT_PX}px`);
+    if (indent > 0) parts.push(this.email ? `margin-left:${Math.min(indent, EMAIL_MAX_INDENT) * EMAIL_INDENT_PX}px` : `padding-inline-start:${indent * INDENT_PX}px`);
     const dir = n.direction === "rtl" ? ' dir="rtl"' : "";
     return { dir, style: this.style(...parts) };
   }
@@ -454,16 +454,19 @@ class Renderer {
       const h = safePx(row.height, 2000);
       const cells = kidsOf(row).filter((c) => typeOf(c) === "tablecell") as TableCellNode[];
       let tr = "";
-      for (const cell of cells) tr += this.tableCell(cell, rowIndex, node.rowStriping === true);
+      // email: the editor's pixel widths become shares, so the proportions hold on any screen
+      const shares = this.email && colWidths.length === cells.length && cells.every((c) => !(c.colSpan > 1) && !(c.rowSpan > 1)) ? columnShares(colWidths) : [];
+      cells.forEach((cell, i) => {
+        tr += this.tableCell(cell, rowIndex, node.rowStriping === true, shares[i]);
+      });
       body += `<tr${this.style(h !== null && `height:${h}px`)}>${tr}</tr>`;
     });
     const table = `<table${this.cls(...classes)}${this.style(this.em(EMAIL.table))}>${colgroup}<tbody>${body}</tbody></table>`;
-    return this.web
-      ? `<div class="${THEME.tableScrollableWrapper}" tabindex="0">${table}</div>`
-      : table;
+    if (this.email) return `<div style="${EMAIL.tableScroll}">${table}</div>`;
+    return this.web ? `<div class="${THEME.tableScrollableWrapper}" tabindex="0">${table}</div>` : table;
   }
 
-  private tableCell(cell: TableCellNode, _rowIndex: number, _striping: boolean): string {
+  private tableCell(cell: TableCellNode, _rowIndex: number, _striping: boolean, share?: number): string {
     const header = typeof cell.headerState === "number" && cell.headerState !== 0;
     const tag = header ? "th" : "td";
     const attrs: string[] = [];
@@ -476,7 +479,8 @@ class Renderer {
     const styles: Array<string | false> = [];
     if (this.email) styles.push(header ? EMAIL.th : EMAIL.td);
     const w = safePx(cell.width);
-    if (w !== null) styles.push(`width:${w}px`);
+    if (this.email) styles.push(share !== undefined && `width:${share}%`);
+    else if (w !== null) styles.push(`width:${w}px`);
     if (typeof cell.backgroundColor === "string" && cell.backgroundColor.trim() !== "") {
       if (isSafeColor(cell.backgroundColor) && !/[;{}<>]/.test(cell.backgroundColor)) {
         styles.push(`background-color:${cell.backgroundColor.trim()}`);
@@ -516,7 +520,7 @@ class Renderer {
     const cells = items
       .map(
         (it, i) =>
-          `<td valign="top" width="${widths[i]}%" style="${EMAIL.layoutCell}width:${widths[i]}%">${this.blocks(kidsOf(it))}</td>`,
+          `<td class="${EMAIL_COLUMN_CLASS}" valign="top" width="${widths[i]}%" style="${EMAIL.layoutCell};width:${widths[i]}%;padding:0 ${i < items.length - 1 ? 8 : 0}px 0 ${i > 0 ? 8 : 0}px">${this.blocks(kidsOf(it))}</td>`,
       )
       .join("");
     return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="${EMAIL.layoutTable}"><tr>${cells}</tr></table>`;
@@ -566,8 +570,10 @@ class Renderer {
       return alt ? `<span>${escapeText(alt)}</span>` : "";
     }
     const attrs: string[] = [`src="${escapeAttr(safe.href)}"`, `alt="${escapeAttr(alt)}"`];
-    if (img.width > 0 && Number.isFinite(img.width)) attrs.push(`width="${Math.round(img.width)}"`);
-    if (img.height > 0 && Number.isFinite(img.height)) attrs.push(`height="${Math.round(img.height)}"`);
+    // Outlook ignores max-width and goes by the attributes, so they must not exceed the email's column
+    const scale = this.email && img.width > EMAIL_CONTENT_PX ? EMAIL_CONTENT_PX / img.width : 1;
+    if (img.width > 0 && Number.isFinite(img.width)) attrs.push(`width="${Math.round(img.width * scale)}"`);
+    if (img.height > 0 && Number.isFinite(img.height)) attrs.push(`height="${Math.round(img.height * scale)}"`);
     if (this.web) attrs.push('loading="lazy"', 'decoding="async"');
     attrs.push(`style="${this.email ? EMAIL.img : "max-width:100%;height:auto"}"`);
     if (this.web) attrs.push(`class="${BCF_CLASS.image}"`);
@@ -861,6 +867,10 @@ function columnPercents(grid: string, count: number): number[] {
   const frs = [...grid.matchAll(/(\d+(?:\.\d+)?)fr\b/g)].map((m) => Number(m[1]));
   const usable = !/repeat|minmax/i.test(grid) && frs.length === count && frs.every((n) => n > 0);
   const weights = usable ? frs : Array.from({ length: count }, () => 1);
+  return columnShares(weights);
+}
+
+function columnShares(weights: number[]): number[] {
   const total = weights.reduce((a, b) => a + b, 0);
   return weights.map((w) => Math.round((w / total) * 1000) / 10);
 }

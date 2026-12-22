@@ -44,7 +44,7 @@ test("create blank newsletter, edit with the editor, preview in a sandboxed ifra
     await page.getByRole("button", { name: "Send now…" }).click();
     const confirm = page.getByRole("dialog", { name: "Send this newsletter now?" });
     await expect(confirm).toBeVisible();
-    await expect(confirm.getByText(/confirmed subscribers/)).toBeVisible();
+    await expect(confirm.getByText(/subscribers?/)).toBeVisible();
     await confirm.getByRole("button", { name: "Cancel" }).click();
     await expect(confirm).toBeHidden();
   } finally {
@@ -74,8 +74,7 @@ test("create from a post and list; schedule dialog", async ({ page }) => {
 test("subscribers, api keys and settings pages", async ({ page }) => {
   await page.goto(`${BASE}/subscribers`);
   await expect(page.getByRole("heading", { level: 1, name: "Subscribers" })).toBeVisible();
-  await page.getByRole("button", { name: "Sync with provider" }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Synced|No newsletter provider/ }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("No newsletter provider").or(page.getByRole("link", { name: /Open the list in Listmonk/ }))).toBeVisible({ timeout: 15_000 });
 
   await page.goto(`${BASE}/api-keys`);
   await page.getByRole("button", { name: "Create key" }).click();

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { LuRss } from "react-icons/lu";
-import { NewsletterSignup } from "@/components/newsletter/NewsletterSignup";
+import { NewsletterCard } from "@/components/newsletter/NewsletterCard";
 import { useAuth } from "@/lib/auth-store";
 import { PageContainer } from "@/components/layout/PageContainer";
 import { SmartLink } from "@/components/ui/SmartLink";
@@ -65,10 +65,7 @@ export default function Footer() {
             >
               {SITE_DOMAIN}
             </Link>
-            <NewsletterSignup
-              source="footer"
-              className="mt-6 max-w-sm border-0! bg-transparent! p-0!"
-            />
+            <NewsletterCard className="mt-6 max-w-sm border-0! bg-transparent! p-0!" />
           </div>
 
           <nav

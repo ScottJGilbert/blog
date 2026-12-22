@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard, linkClass } from "@/components/auth/AuthCard";
 import { LoginForm } from "@/components/auth/LoginForm";
+import { SignedInRedirect } from "@/components/auth/SignedInRedirect";
 import { safeNext } from "@/lib/safe-redirect";
+import { redirectIfSignedIn } from "@/lib/server-session";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
+  await redirectIfSignedIn(next);
   const error = typeof sp.error === "string" ? sp.error : undefined;
   const email = typeof sp.email === "string" ? sp.email.slice(0, 254) : undefined;
   const nextQuery = next === "/" ? "" : `?next=${encodeURIComponent(next)}`;
@@ -30,6 +33,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
         </p>
       }
     >
+      <SignedInRedirect next={next} />
       <LoginForm next={next} initialError={error} initialEmail={email} />
     </AuthCard>
   );

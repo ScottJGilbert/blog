@@ -52,9 +52,8 @@ export function SignupForm({ next }: { next: string }) {
     }
     if (data?.token) {
       // Verification not required by this deployment: the API already signed us in.
-      await markSignedIn();
-      router.replace(next);
-      router.refresh();
+      // <SignedInRedirect> on the page leaves for `next` once the session is known
+      if (!(await markSignedIn())) router.replace(next);
       return;
     }
     setSentTo(email.trim());

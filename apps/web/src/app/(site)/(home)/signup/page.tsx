@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AuthCard, linkClass } from "@/components/auth/AuthCard";
 import { SignupForm } from "@/components/auth/SignupForm";
+import { SignedInRedirect } from "@/components/auth/SignedInRedirect";
 import { safeNext } from "@/lib/safe-redirect";
+import { redirectIfSignedIn } from "@/lib/server-session";
 
 export const metadata: Metadata = {
   title: "Create an account",
@@ -14,6 +16,7 @@ export const metadata: Metadata = {
 export default async function SignupPage({ searchParams }: PageProps<"/signup">) {
   const sp = await searchParams;
   const next = safeNext(sp.next);
+  await redirectIfSignedIn(next);
   const nextQuery = next === "/" ? "" : `?next=${encodeURIComponent(next)}`;
   return (
     <AuthCard
@@ -28,6 +31,7 @@ export default async function SignupPage({ searchParams }: PageProps<"/signup">)
         </p>
       }
     >
+      <SignedInRedirect next={next} />
       <SignupForm next={next} />
     </AuthCard>
   );

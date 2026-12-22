@@ -100,6 +100,12 @@ export function SettingsView() {
           >
             Provider: <code className="font-mono">{data.newsletter.provider}</code>
             {!data.newsletter.configured ? " — set LISTMONK_URL and credentials. Until then newsletters cannot be delivered." : null}
+            {data.newsletter.configured && !data.newsletter.postalAddress ? (
+              <p className="mt-1">No postal address in the footer. Anti-spam laws ask for one: set NEWSLETTER_POSTAL_ADDRESS.</p>
+            ) : null}
+            {data.newsletter.configured && !data.newsletter.bounceWebhook ? (
+              <p className="mt-1">Bounces and spam complaints are not passed on by this deployment. Set RESEND_WEBHOOK_SECRET if no other deployment does it.</p>
+            ) : null}
           </Row>
           <Card as="div" className="p-4 text-[0.8125rem] text-muted">
             <h2 className="mb-1 text-sm font-semibold text-ink">Version</h2>

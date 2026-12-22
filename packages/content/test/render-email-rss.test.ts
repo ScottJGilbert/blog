@@ -18,7 +18,8 @@ describe.each([["email", email], ["rss", rss]] as const)("%s target: shared guar
     for (const forbidden of ["script", "iframe", "details", "summary", "style", "link", "object", "embed", "form", "input", "button", "video", "audio", "svg"]) {
       expect(tags.has(forbidden)).toBe(false);
     }
-    expect(classesOf(html).size).toBe(0);
+    // email: layout columns carry the one class that lets the document wrapper stack them on phones
+    expect([...classesOf(html)].filter((c) => c !== "email-col")).toEqual([]);
     expect(html).not.toMatch(/\son\w+=/i);
     expect(html).not.toContain("javascript:");
   });
@@ -129,9 +130,21 @@ describe("email target specifics", () => {
     expect(html).not.toContain("grid");
   });
 
+  it("never fixes a width in pixels: table columns keep their proportions, indents stay small", () => {
+    const wide = table([tr(cell([p(t("a"))], { width: 900 }), cell([p(t("b"))], { width: 300 }))]);
+    expect(email(doc({ ...wide, colWidths: [900, 300] }))).toMatch(/width:75%.*width:25%/);
+    expect(email(doc(wide))).not.toContain("900px");
+    expect(email(doc({ ...p(t("x")), indent: 9 }))).toContain("margin-left:64px");
+  });
+
+  it("scrolls a table that cannot fit instead of widening the email", () => {
+    expect(email(doc(table([tr(cell([p(t("a"))]))])))).toMatch(/^<div style="margin:0 0 16px 0;max-width:100%;overflow:auto"><table /);
+  });
+
   it("renders images with email-safe attributes and a figure caption block", () => {
     const html = email(doc(p(image("https://img.example.com/a.png", "A", { width: 600, height: 300 }, "Cap"))));
-    expect(html).toContain('width="600" height="300" style="display:inline-block;max-width:100%;height:auto');
+    // scaled down to the 568px content column, for clients that ignore max-width
+    expect(html).toContain('width="568" height="284" style="display:inline-block;max-width:100%;height:auto');
     expect(html).not.toContain("loading=");
     expect(html).toContain("Cap</div></div>");
     expect(html).not.toContain("<figure");
@@ -151,7 +164,7 @@ describe("email target specifics", () => {
 
   it("does not rely on classes: stripping every class attribute changes nothing visual-critical", () => {
     const html = email(kitchenSink);
-    expect(html).not.toMatch(/class=/);
+    expect(html.replaceAll(' class="email-col"', "")).not.toMatch(/class=/);
     // every block element that needs styling carries an inline style
     for (const tag of ["h1", "h2", "p", "ul", "ol", "table", "blockquote", "pre"]) {
       for (const m of html.matchAll(new RegExp(`<${tag}(?=[\\s>])([^>]*)>`, "g"))) {
