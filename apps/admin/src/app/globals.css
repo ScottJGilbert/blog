@@ -1,0 +1,228 @@
+@import "tailwindcss";
+@plugin "@tailwindcss/forms" { strategy: class; }
+
+/* Dark mode is driven by the `dark` class on <html> (set by the blocking script in layout.tsx). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Names deliberately avoid `--color-accent/border/error/...` because the Lexical editor package
+ * defines its own `--color-*` custom properties on :root.
+ * Contrast (WCAG AA): ink/muted on canvas+panel >= 4.5:1, brand-ink on brand >= 4.5:1, edge-strong >= 3:1 on panel.
+ */
+:root {
+  --c-canvas: #f4f5f7;
+  --c-panel: #ffffff;
+  --c-panel-2: #eef0f3;
+  --c-ink: #12161c;
+  --c-muted: #4a5565;
+  --c-edge: #dde1e7;
+  --c-edge-strong: #7d8795;
+  --c-brand: #3730a3;
+  --c-brand-hover: #2e2785;
+  --c-brand-ink: #ffffff;
+  --c-brand-soft: #e8e9fb;
+  --c-danger: #b42318;
+  --c-danger-hover: #912018;
+  --c-danger-soft: #fdecea;
+  --c-ok: #0f6b38;
+  --c-ok-soft: #e3f5ea;
+  --c-warn: #8a4b08;
+  --c-warn-soft: #fdf1dc;
+  --c-info: #1d4f9c;
+  --c-info-soft: #e5eefb;
+  --c-overlay: rgb(10 14 20 / 0.55);
+  --shadow-pop: 0 8px 28px rgb(15 20 30 / 0.18), 0 1px 3px rgb(15 20 30 / 0.1);
+  color-scheme: light;
+}
+
+:root.dark {
+  --c-canvas: #0d1117;
+  --c-panel: #151b23;
+  --c-panel-2: #1c242e;
+  --c-ink: #e8ecf1;
+  --c-muted: #a0acbb;
+  --c-edge: #2a3441;
+  --c-edge-strong: #7a8798;
+  --c-brand: #a5b4fc;
+  --c-brand-hover: #c0cafd;
+  --c-brand-ink: #10131f;
+  --c-brand-soft: #232a4a;
+  --c-danger: #f8887e;
+  --c-danger-hover: #fba9a1;
+  --c-danger-soft: #3a1b19;
+  --c-ok: #5fd68a;
+  --c-ok-soft: #12301f;
+  --c-warn: #f2b660;
+  --c-warn-soft: #36270f;
+  --c-info: #8db8f5;
+  --c-info-soft: #14253d;
+  --c-overlay: rgb(0 0 0 / 0.65);
+  --shadow-pop: 0 8px 28px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --color-canvas: var(--c-canvas);
+  --color-panel: var(--c-panel);
+  --color-panel-2: var(--c-panel-2);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-edge: var(--c-edge);
+  --color-edge-strong: var(--c-edge-strong);
+  --color-brand: var(--c-brand);
+  --color-brand-hover: var(--c-brand-hover);
+  --color-brand-ink: var(--c-brand-ink);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-hover: var(--c-danger-hover);
+  --color-danger-soft: var(--c-danger-soft);
+  --color-ok: var(--c-ok);
+  --color-ok-soft: var(--c-ok-soft);
+  --color-warn: var(--c-warn);
+  --color-warn-soft: var(--c-warn-soft);
+  --color-info: var(--c-info);
+  --color-info-soft: var(--c-info-soft);
+  --shadow-pop: var(--shadow-pop);
+  --radius-ctl: 0.5rem;
+}
+
+@layer base {
+  html {
+    background: var(--c-canvas);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 4.5rem;
+  }
+  body {
+    background: var(--c-canvas);
+    color: var(--c-ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    outline: 2px solid var(--c-brand);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+  dialog {
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: var(--c-overlay);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--c-brand) 30%, transparent);
+  }
+  h1, h2, h3 { text-wrap: balance; }
+}
+
+@layer components {
+  /* Form controls */
+  .ctl {
+    display: block;
+    width: 100%;
+    min-height: 2.5rem;
+    border-radius: var(--radius-ctl);
+    border: 1px solid var(--c-edge-strong);
+    background: var(--c-panel);
+    color: var(--c-ink);
+    padding: 0.4375rem 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+  }
+  .ctl::placeholder { color: var(--c-muted); opacity: 0.85; }
+  .ctl:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 1px; border-color: var(--c-brand); }
+  .ctl[aria-invalid="true"] { border-color: var(--c-danger); }
+  .ctl:disabled { opacity: 0.6; cursor: not-allowed; background: var(--c-panel-2); }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+ * Lexical editor host. The editor package styles itself from `--color-*` vars + `prefers-color-scheme` media
+ * queries (OS preference). We point those vars at the admin's own tokens (so they follow the theme toggle, not the OS)
+ * and restyle the chrome to match the dashboard. Only colours/spacing/fonts change; no behaviour.
+ * `html:root` outranks the package's `:root` inside its dark media query.
+ * ------------------------------------------------------------------------------------------------------------- */
+html:root {
+  --color-bg-primary: var(--c-panel); --color-bg-surface: var(--c-panel); --color-bg-secondary: var(--c-panel-2);
+  --color-bg-button: var(--c-panel-2); --color-bg-button-hover: var(--c-edge); --color-bg-hover: var(--c-panel-2);
+  --color-bg-active: var(--c-brand-soft); --color-bg-input: var(--c-panel); --color-bg-code: var(--c-panel-2);
+  --color-text-primary: var(--c-ink); --color-text-secondary: var(--c-muted); --color-text-tertiary: var(--c-muted);
+  --color-text-heading: var(--c-ink); --color-text-body: var(--c-ink); --color-text-code: var(--c-ink);
+  --color-text-button: var(--c-ink); --color-text-muted: var(--c-muted); --color-text-placeholder: var(--c-muted);
+  --color-border: var(--c-edge); --color-border-input: var(--c-edge-strong); --color-divider: var(--c-edge);
+  --color-accent: var(--c-brand); --color-accent-hover: var(--c-brand-hover); --color-accent-bg: var(--c-brand-soft);
+  --color-accent-shadow: var(--c-brand-soft); --color-link: var(--c-brand); --color-error: var(--c-danger);
+  --color-overlay: var(--c-edge); --color-overlay-bg: var(--c-panel); --color-shadow-light: rgb(15 20 30 / 0.18);
+  --color-switch-bg: var(--c-edge-strong); --color-switch-active: var(--c-brand);
+  --color-selection: color-mix(in srgb, var(--c-brand) 30%, transparent);
+}
+
+.editor-host { --editor-min-height: 28rem; }
+.editor-host .editor-shell { color: var(--c-ink); background: transparent; font-family: var(--font-sans); }
+/* The package's demo picture: an internal file of this app, whose address changes between versions. Not for real content. */
+[data-test-id="image-modal-option-sample"] { display: none; }
+.editor-host .editor-container { min-height: var(--editor-min-height); background: transparent; }
+
+/* Toolbar: a flat strip across the top of the card, like the dashboard's table headers. Sticks under the save bar. */
+.editor-host .toolbar {
+  height: auto; min-height: 2.75rem; margin: 0; padding: 0.375rem 0.5rem; align-items: center;
+  background: var(--c-panel-2); border-bottom: 1px solid var(--c-edge);
+}
+@media (min-width: 1024px) { .editor-host .toolbar { top: 7.25rem; } }
+.editor-host button.toolbar-item { border-radius: var(--radius-ctl); padding: 0.375rem; color: var(--c-ink); }
+.editor-host button.toolbar-item:hover:not([disabled]) { background: var(--c-edge); }
+.editor-host button.toolbar-item.active { background: var(--c-brand-soft); }
+.editor-host button.toolbar-item i.format { opacity: 0.75; }
+.editor-host .toolbar .toolbar-item:focus { outline: none; }
+.editor-host .toolbar .toolbar-item:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 1px; }
+.editor-host .toolbar .divider { background: var(--c-edge); margin: 0.25rem; }
+
+/* Writing area */
+.editor-host .ContentEditable__root { font-size: 1rem; line-height: 1.7; padding: 1.25rem 1.5rem 2.5rem; }
+.editor-host .ContentEditable__placeholder { color: var(--c-muted); top: 1.25rem; left: 1.5rem; font-size: 1rem; }
+.editor-host .PlaygroundEditorTheme__h1 { color: var(--c-ink); font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
+.editor-host .PlaygroundEditorTheme__h2 { color: var(--c-ink); font-size: 1.375rem; font-weight: 700; text-transform: none; }
+.editor-host .PlaygroundEditorTheme__h3 { color: var(--c-ink); font-size: 1.125rem; font-weight: 600; text-transform: none; }
+.editor-host .PlaygroundEditorTheme__quote { color: var(--c-muted); border-left-color: var(--c-edge-strong); font-size: inherit; }
+.editor-host .PlaygroundEditorTheme__link { color: var(--c-brand); text-decoration: underline; text-underline-offset: 2px; }
+.editor-host :is(.PlaygroundEditorTheme__textCode, .PlaygroundEditorTheme__code) { background-color: var(--c-panel-2); border-radius: 4px; }
+
+/* Bottom action buttons (mic, import/export, clear, lock, markdown): quiet ghost buttons instead of grey pills. */
+.editor-host .actions { margin: 0; padding: 0.5rem 0.75rem; border-top: 1px solid var(--c-edge); }
+.editor-host .action-button { background: transparent; border-radius: var(--radius-ctl); padding: 0.375rem 0.5rem; }
+.editor-host .action-button:hover { background: var(--c-panel-2); }
+
+/* Popups the package portals to <body> */
+.dropdown, .link-editor, .floating-text-format-popup, .typeahead-popover {
+  background-color: var(--c-panel) !important; box-shadow: var(--shadow-pop) !important;
+}
+.dropdown .item:hover, .floating-text-format-popup button.popup-item:hover:not([disabled]) { background-color: var(--c-panel-2) !important; }
+
+/* Icons are black SVGs the package inverts only for the OS dark preference; follow the admin theme instead. */
+html:not(.dark) :is(.editor-shell, .dropdown, .link-editor, .floating-text-format-popup, .typeahead-popover, .draggable-block-menu) :is(i, .icon, .link-edit, .link-trash, .link-cancel, .link-confirm) {
+  filter: none;
+}
+html.dark :is(.editor-shell, .dropdown, .link-editor, .floating-text-format-popup, .typeahead-popover, .draggable-block-menu) :is(i, .icon, .link-edit, .link-trash, .link-cancel, .link-confirm) {
+  filter: invert(1);
+}
+
+/* Respect the OS "reduce motion" setting: no spinners/skeleton pulses/transitions beyond a single instant frame. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
