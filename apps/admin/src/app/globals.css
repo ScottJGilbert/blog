@@ -179,6 +179,7 @@ html:root {
 }
 @media (min-width: 1024px) { .editor-host .toolbar { top: 7.25rem; } }
 .editor-host button.toolbar-item { border-radius: var(--radius-ctl); padding: 0.375rem; color: var(--c-ink); }
+.editor-host input.toolbar-item { color: var(--c-ink); }
 .editor-host button.toolbar-item:hover:not([disabled]) { background: var(--c-edge); }
 .editor-host button.toolbar-item.active { background: var(--c-brand-soft); }
 .editor-host button.toolbar-item i.format { opacity: 0.75; }

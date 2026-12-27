@@ -53,7 +53,7 @@ export function AccountView() {
   // Fixed-height placeholder: the page frame is identical before and after the lookup.
   if (auth.status !== "authenticated") {
     return (
-      <div role="status" aria-label="Loading your account" className="grid gap-6">
+      <div role="status" aria-label="Loading your account" data-page-loading className="grid gap-6">
         {[0, 1, 2].map((i) => (
           <div key={i} aria-hidden className="h-40 rounded-card border border-border bg-surface motion-safe:animate-pulse" />
         ))}
