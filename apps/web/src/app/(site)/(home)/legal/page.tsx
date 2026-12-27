@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 
 export default function LegalPage() {
   return (
-    <PageContainer className="py-12 sm:py-16">
+    <PageContainer className="py-12 sm:py-16 [&_a]:font-semibold [&_a]:text-accent [&_a]:underline [&_a]:underline-offset-4 [&_a]:transition-colors [&_a:hover]:text-accent-hover">
       <SectionHeader title="Legal" />
       <header className="mt-10">
         <h2 className="text-3xl text-fg">Terms of Service (&quot;Terms&quot;)</h2>
@@ -226,8 +226,6 @@ export default function LegalPage() {
           <li>Protect the personal safety of Users of the Service or the public</li>
           <li>Protect against legal liability</li>
         </ul>
-        <h4 className="pt-2 text-xl text-fg">Security of Your Personal Data</h4>
-        <p>The security of Your Personal Data is important to Us, but remember that no method of transmission over the Internet, or method of electronic storage is 100% secure. We use appropriate technical and organizational measures, such as [___SECURITY_MEASURES___], to protect Your Personal Data, but We cannot guarantee its absolute security.</p>
         <h3 className="pt-4 text-2xl text-fg">Information Specific to Our Blog</h3>
         <h4 className="pt-2 text-xl text-fg">Comments</h4>
         <p>When You leave a comment on the Service, We collect the name and email address You enter in the comment form, along with Your IP address and browser user agent, to help Us detect spam. Your name and comment are displayed publicly; Your email address is not. We keep comments and their metadata for as long as they remain published, so that We can recognize and approve follow-up comments automatically. You can ask Us to delete Your comment at any time.</p>
