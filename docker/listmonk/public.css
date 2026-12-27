@@ -1,0 +1,55 @@
+/* listmonk's public pages (unsubscribe, messages) in the blog's home colours, light and dark.
+   Paste into listmonk: Settings > Appearance > Public > Custom CSS. Written against listmonk 6.2. */
+:root {
+  color-scheme: light dark;
+  --bg: #f8faf8;
+  --surface: #ffffff;
+  --text: #191c1b;
+  --muted: #4a524d;
+  --border: #dbe3dd;
+  --accent: #0f4a33;
+  --accent-hover: #0a3826;
+  --accent-fg: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1f17;
+    --surface: #122b20;
+    --text: #e6ece8;
+    --muted: #a8b8ae;
+    --border: #234536;
+    --accent: #a5d9bd;
+    --accent-hover: #c0edd4;
+    --accent-fg: #06241a;
+  }
+}
+body { background: var(--bg); color: var(--text); font-family: Manrope, ui-sans-serif, system-ui, sans-serif; line-height: 1.6; }
+h1, h2, h3, h4 { font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; margin-top: 0; }
+a { color: var(--accent); text-decoration-color: currentColor; text-underline-offset: 4px; }
+a:hover { color: var(--accent-hover); }
+label { color: var(--text); }
+hr { background: var(--border); }
+.container { margin-top: 40px; width: calc(100% - 32px); }
+.wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: none; padding: 32px; }
+.header { border-color: var(--border); }
+/* the site's name in place of listmonk's logo */
+.header .logo img { display: none; }
+.header .logo a { text-decoration: none; }
+.header .logo a::after { content: "blog.scottgilbert.dev"; font-weight: 800; font-size: 1.25rem; color: var(--accent); }
+.section { margin-bottom: 0; }
+/* "Privacy and data", shown when exporting or wiping is allowed */
+.data-form { border-top: 1px solid var(--border); margin-top: 40px; padding-top: 32px; }
+.button, .button.button-outline { border-radius: 8px; padding: 14px 24px; min-height: 48px; font: inherit; font-weight: 700; line-height: 1.2; }
+.button { background: var(--accent); color: var(--accent-fg); }
+.button:hover { background: var(--accent-hover); color: var(--accent-fg); }
+.button.button-outline { background: transparent; border-color: var(--accent); color: var(--accent); }
+.button.button-outline:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+input[type="text"], input[type="email"], input[type="password"], select { background: var(--bg); color: var(--text); border-color: var(--border); border-radius: 8px; box-shadow: none; }
+.lists li:hover { background: transparent; }
+.lists .description, .archive .date, footer.container, footer a { color: var(--muted); }
+footer a:hover { color: var(--text); }
+@media screen and (max-width: 650px) {
+  .container, .wrap { margin: 16px auto 0; }
+  .wrap { padding: 24px 16px; }
+}
