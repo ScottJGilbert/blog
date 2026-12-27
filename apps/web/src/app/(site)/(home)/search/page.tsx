@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { LuSearch, LuSearchX } from "react-icons/lu";
+import { LuChevronDown, LuSearch, LuSearchX } from "react-icons/lu";
 import { Pagination } from "@/components/blog/Pagination";
 import { PostCard } from "@/components/blog/PostCard";
 import { toCardProps } from "@/components/blog/postCardProps";
@@ -89,12 +88,15 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
               <label htmlFor="search-section" className="block text-sm font-bold">
                 Section
               </label>
-              <select id="search-section" name="section" defaultValue={section ?? ""} className={`${inputClass} mt-2 sm:w-44`}>
-                <option value="">All sections</option>
-                <option value="personal">Personal Blog</option>
-                <option value="engineering">Engineering Blog</option>
-                <option value="cookbook">Cookbook</option>
-              </select>
+              <div className="relative mt-2 sm:w-48">
+                <select id="search-section" name="section" defaultValue={section ?? ""} className={`${inputClass} appearance-none pr-10`}>
+                  <option value="">All sections</option>
+                  <option value="personal">Personal Blog</option>
+                  <option value="engineering">Engineering Blog</option>
+                  <option value="cookbook">Cookbook</option>
+                </select>
+                <LuChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted" />
+              </div>
             </div>
             <Button type="submit" size="lg" className="sm:min-h-11">
               <LuSearch aria-hidden className="size-4" />
@@ -166,29 +168,12 @@ export default async function SearchPage({ searchParams }: PageProps<"/search">)
             )}
           </>
         ) : (
-          <>
-            {tags.length > 0 && (
-              <div>
-                <h2 className="mb-4 text-2xl">Browse by tag</h2>
-                <TagFilter base="/search" tags={tags} label="Browse by tag" showAll={false} extra={{ section }} />
-              </div>
-            )}
-            <p className="text-muted">
-              Or head straight to{" "}
-              <Link prefetch={false} href="/personal" className="font-semibold text-accent underline underline-offset-4">
-                Personal Blog
-              </Link>
-              {", "}
-              <Link prefetch={false} href="/engineering" className="font-semibold text-accent underline underline-offset-4">
-                Engineering Blog
-              </Link>
-              {", or the "}
-              <Link prefetch={false} href="/cookbook" className="font-semibold text-accent underline underline-offset-4">
-                Cookbook
-              </Link>
-              .
-            </p>
-          </>
+          tags.length > 0 && (
+            <div>
+              <h2 className="mb-4 text-2xl">Browse by tag</h2>
+              <TagFilter base="/search" tags={tags} label="Browse by tag" showAll={false} extra={{ section }} />
+            </div>
+          )
         )}
       </PageContainer>
     </>

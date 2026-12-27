@@ -25,7 +25,7 @@ interface SectionCopy {
 export const SECTION_COPY: Record<Section, SectionCopy> = {
   personal: {
     title: "Personal Blog",
-    description: "Sometimes I write here 👀.",
+    description: "Sometimes I write here.",
     emptyIcon: <LuPenLine />,
     emptyTitle: "The first entry is on its way",
     emptyDescription: "I’m still gathering my thoughts. Check back soon for the first story.",

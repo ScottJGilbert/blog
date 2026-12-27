@@ -15,7 +15,7 @@ export default function NewsletterCta() {
         />
         <div className="rotate-1">
           <NewsletterCard
-            title="Don’t miss the next one ✉️"
+            title="Don’t miss the next one!"
             description="Be the first to hear about new posts, recipes, and other updates."
             className="border-0 shadow-none"
           />
