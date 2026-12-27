@@ -13,10 +13,12 @@ export const contentType = "image/png";
 const font = (file: string) => readFile(join(process.cwd(), "assets/fonts", file));
 
 export default async function Image() {
-  const [epilogue, manrope, manropeSemiBold] = await Promise.all([
+  const [epilogue, manrope, manropeSemiBold, logo] = await Promise.all([
     font("Epilogue-ExtraBold.ttf"),
     font("Manrope-Regular.ttf"),
     font("Manrope-SemiBold.ttf"),
+    // The same logo as at the top of emails.
+    readFile(join(process.cwd(), "public/email/logo.png"), "base64"),
   ]);
 
   return new ImageResponse(
@@ -34,7 +36,11 @@ export default async function Image() {
           fontFamily: "Manrope",
         }}
       >
-        <div style={{ fontSize: 30, fontWeight: 600, color: "#a5dfbf" }}>{SITE_DOMAIN}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 30, fontWeight: 600, color: "#a5dfbf" }}>
+          {/* The file has a transparent edge: the margin lines the bulb up with the text below. */}
+          <img src={`data:image/png;base64,${logo}`} alt="" width={48} height={48} style={{ marginLeft: -7 }} />
+          {SITE_DOMAIN}
+        </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontFamily: "Epilogue", fontSize: 96, fontWeight: 800, letterSpacing: "-0.025em", color: "#e7eeea" }}>
             {TITLE}
