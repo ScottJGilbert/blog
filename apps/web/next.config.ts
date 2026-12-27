@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { MEDIA_HOSTS } from "./src/lib/media-hosts";
+import { DEVICE_WIDTHS, THUMBNAIL_WIDTHS } from "./src/lib/image-widths";
 
 const isProd = process.env.NODE_ENV === "production";
 /** Vercel preview deployments inject the Vercel toolbar / comments (vercel.live); production never loads it. */
@@ -38,12 +38,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ["@blog/shared", "@blog/content"],
   images: {
-    // Observed on Vercel Services previews: /_next/image (and /_vercel/image) answer with the app's 404 page because the
-    // platform image optimizer is not attached to a service behind a top-level rewrite, so every next/image would break.
-    // Serve originals there (uploads are capped at 4 MB); set IMAGE_OPTIMIZATION=1 to opt back in once Vercel supports it.
-    unoptimized: process.env.VERCEL === "1" && process.env.IMAGE_OPTIMIZATION !== "1",
-    formats: ["image/avif", "image/webp"],
-    remotePatterns: MEDIA_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname })),
+    // Vercel's own image optimizer isn't attached to a service behind a top-level rewrite (`/_next/image` and `/_vercel/image`
+    // answer 404, checked again in December 2026), so the API resizes uploaded pictures instead.
+    loader: "custom",
+    loaderFile: "./src/lib/image-loader.ts",
+    deviceSizes: DEVICE_WIDTHS,
+    imageSizes: THUMBNAIL_WIDTHS,
   },
   async rewrites() {
     if (!proxyEnabled) return [];

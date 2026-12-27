@@ -7,6 +7,7 @@ import { adminRouter } from "./admin";
 import { cronRouter } from "./cron";
 import { healthRouter } from "./health";
 import { mediaFilesRouter } from "./media-files";
+import { mediaResizedRouter } from "./media-resized";
 import { meRouter } from "./me";
 import { publicRouter } from "./public";
 import { v1Router } from "./v1";
@@ -23,6 +24,7 @@ export function buildRouter(deps: Deps): Router {
   router.use(healthRouter(deps)); // GET /health
   router.use(meRouter(deps)); // GET/PATCH/DELETE /me
   router.use(mediaFilesRouter(deps)); // GET /media/files/*key (local storage driver)
+  router.use(mediaResizedRouter(deps)); // GET /media/resized/:width/*key
 
   router.use("/v1", v1Cors, v1Router(deps)); // CORS * (GET only)
   router.use("/cron", cronRouter(deps)); // bearer CRON_SECRET

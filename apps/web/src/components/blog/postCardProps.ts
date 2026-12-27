@@ -1,5 +1,5 @@
 import type { PostSummary } from "@blog/shared";
-import { imageSource } from "@/lib/media-hosts";
+import { imageSource } from "@/lib/image-source";
 import { listingHref, postHref } from "@/lib/paths";
 import type { PostCardProps } from "./PostCard";
 

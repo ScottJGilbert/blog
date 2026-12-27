@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import type { PostSummary } from "@blog/shared";
 import { LuChefHat } from "react-icons/lu";
 import { Tag } from "@/components/ui/Tag";
-import { imageSource } from "@/lib/media-hosts";
+import { imageSource } from "@/lib/image-source";
 import { listingHref, postHref } from "@/lib/paths";
 
 const monthYear = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
