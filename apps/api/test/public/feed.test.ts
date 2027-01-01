@@ -37,6 +37,7 @@ function parseFeed(xml: string): ParsedFeed {
     text = "";
     if (tag.local === "rss") out.rssVersion = tag.attributes["version"] ? String((tag.attributes["version"] as { value: string }).value) : undefined;
     if (tag.local === "item") current = {};
+    if (current && tag.local === "thumbnail" && tag.uri === "http://search.yahoo.com/mrss/") (current.cover ??= []).push((tag.attributes["url"] as { value: string }).value);
     if (tag.local === "link" && tag.uri === "http://www.w3.org/2005/Atom") out.atomSelf = (tag.attributes["href"] as { value: string }).value;
   });
   parser.on("text", (s) => (text += s));
@@ -113,6 +114,26 @@ describe("GET /feed.xml", () => {
     expect(res.text).toContain("<category>Cookbook</category>");
   });
 
+  it("keeps the 3 newest other posts when cookbook posts would fill the feed", async () => {
+    for (let i = 0; i < 31; i++) await insertPost(t, { slug: `recipe-${i}`, section: "cookbook", publishedAt: daysAgo(i + 1) });
+    for (let i = 0; i < 4; i++) await insertPost(t, { slug: `other-${i}`, section: "personal", publishedAt: daysAgo(100 + i) });
+    const links = parseFeed((await request(t.app).get("/api/feed.xml").expect(200)).text).items.map((i) => i.link![0]!);
+    expect(links).toHaveLength(30);
+    expect(links[0]).toContain("/cookbook/recipe-0");
+    expect(links.slice(27).map((l) => l.split("/").pop())).toEqual(["other-0", "other-1", "other-2"]);
+    const cookbook = parseFeed((await request(t.app).get("/api/feed.xml?section=cookbook").expect(200)).text);
+    expect(cookbook.items).toHaveLength(30);
+  });
+
+  it("adds the cover, not the first body image, and omits the element without one", async () => {
+    const cover = "https://x.public.blob.vercel-storage.com/media/cover.jpg?a=1&b=2";
+    await insertPost(t, { slug: "with", publishedAt: daysAgo(1), coverImageUrl: cover, markdown: "![pic](https://example.com/body.png)" });
+    await insertPost(t, { slug: "without", publishedAt: daysAgo(2), markdown: "![pic](https://example.com/body.png)" });
+    const res = await request(t.app).get("/api/feed.xml").expect(200);
+    expect(res.text).toContain("cover.jpg?a=1&amp;b=2");
+    expect(parseFeed(res.text).items.map((i) => i.cover)).toEqual([[cover], undefined]);
+  });
+
   it("is valid with no posts", async () => {
     const feed = parseFeed((await request(t.app).get("/api/feed.xml").expect(200)).text);
     expect(feed.items).toEqual([]);
@@ -131,12 +152,18 @@ describe("xml helpers", () => {
     p.write(xml).close();
     expect(text).toBe("x ]]> <b>y</b>");
   });
+  it("buildRss makes site-relative covers absolute and omits covers that are not https", () => {
+    const item = { title: "t", slug: "s", section: "personal" as const, excerpt: "", publishedAt: new Date(0).toISOString(), authorName: "a", tags: [], html: "" };
+    const covers = ["/api/media/files/x.png", "http://example.com/x.png", "", null];
+    const xml = buildRss({ siteUrl: "https://example.com/", siteName: "S", lastBuildDate: new Date(0), items: covers.map((coverImageUrl) => ({ ...item, coverImageUrl })) });
+    expect(parseFeed(xml).items.map((i) => i.cover)).toEqual([["https://example.com/api/media/files/x.png"], undefined, undefined, undefined]);
+  });
   it("buildRss is well-formed even for hostile input", () => {
     const xml = buildRss({
       siteUrl: "https://example.com/",
       siteName: `S&"<>`,
       lastBuildDate: new Date(0),
-      items: [{ title: "]]><x/>", slug: "s", section: "personal", excerpt: "<&>", publishedAt: new Date(0).toISOString(), authorName: "<a>", tags: [{ name: "&" }], html: "<p>]]></p>" }],
+      items: [{ title: "]]><x/>", slug: "s", section: "personal", excerpt: "<&>", publishedAt: new Date(0).toISOString(), authorName: "<a>", tags: [{ name: "&" }], html: "<p>]]></p>", coverImageUrl: null }],
     });
     expect(() => parseFeed(xml)).not.toThrow();
   });
