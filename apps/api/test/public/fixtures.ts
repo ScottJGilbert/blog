@@ -16,6 +16,7 @@ export interface PostFixture {
   tags?: string[];
   markdown?: string;
   excerpt?: string;
+  coverImageUrl?: string;
   authorId?: string;
 }
 
@@ -42,6 +43,7 @@ export async function insertPost(t: TestApp, f: PostFixture): Promise<string> {
       title: f.title ?? f.slug,
       excerpt: f.excerpt ?? toExcerpt(content, 160),
       section: f.section ?? "engineering",
+      coverImageUrl: f.coverImageUrl,
       status,
       content: content as never,
       contentText: toPlainText(content),

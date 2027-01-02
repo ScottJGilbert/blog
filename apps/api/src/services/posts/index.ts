@@ -343,10 +343,22 @@ export function createPostsService(deps: Deps) {
       return rows.map((r) => ({ section: r.section, slug: r.slug, updatedAt: r.updatedAt.toISOString() }));
     },
 
-    /** Newest published posts with their Lexical content, for the RSS feed. */
+    /**
+     * Newest published posts with their Lexical content, for the RSS feed. Without a section, cookbook posts leave at
+     * least 3 places for the others: the portfolio site shows the 3 newest non-cookbook posts of the feed.
+     */
     async feedItems(section: Section | undefined, limit = 30) {
       const conds = [publishedWhere(deps.now())];
       if (section) conds.push(eq(post.section, section));
+      else {
+        const newestCookbook = db
+          .select({ id: post.id })
+          .from(post)
+          .where(and(eq(post.section, "cookbook"), publishedWhere(deps.now())))
+          .orderBy(desc(post.publishedAt), desc(post.id))
+          .limit(limit - 3);
+        conds.push(sql`(${post.section} <> 'cookbook' or ${inArray(post.id, newestCookbook)})`);
+      }
       const rows = await db
         .select({ ...summaryColumns, content: post.content, updatedAt: post.updatedAt })
         .from(post)
