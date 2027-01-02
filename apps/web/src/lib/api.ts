@@ -10,6 +10,7 @@
  *    the nearest error boundary (and ISR keeps serving the last good page).
  */
 import { cache } from "react";
+import { cookies, draftMode } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { connection } from "next/server";
 import {
@@ -18,6 +19,7 @@ import {
   isApiError,
   type ListPostsQueryInput,
   type PostDetail,
+  type PostPreview,
   type SearchQueryInput,
 } from "@blog/shared/client";
 import { serverApiOptions } from "@blog/shared/server";
@@ -89,6 +91,22 @@ export const getPosts = cache((query: ListPostsQueryInput) =>
 export const getPost = cache((slug: string): Promise<PostDetail | null> =>
   guardedOrNull(() => api.post(slug, { next: { revalidate: REVALIDATE.post } })),
 );
+
+/** An unpublished post, for a visitor the API recognises as an admin; `null` for everyone else. */
+export async function fetchPreview(slug: string): Promise<PostPreview | null> {
+  try {
+    return await api.admin.posts.preview(slug, { cache: "no-store", headers: { cookie: (await cookies()).toString() } });
+  } catch (err) {
+    if (isApiError(err) && [401, 403, 404].includes(err.status)) return null;
+    throw err;
+  }
+}
+
+/**
+ * `fetchPreview` once Draft Mode is on (/internal/preview). Draft Mode only bypasses the page cache; the API checks the
+ * admin session every time. Cookies are not read outside Draft Mode, so post pages stay static.
+ */
+export const getPreview = cache(async (slug: string) => ((await draftMode()).isEnabled ? fetchPreview(slug) : null));
 
 export const getRelated = cache(async (slug: string, limit = 3) => {
   try {

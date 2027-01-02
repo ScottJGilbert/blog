@@ -9,6 +9,7 @@ import {
   LuCalendarClock,
   LuEllipsis,
   LuExternalLink,
+  LuEye,
   LuImage,
   LuSend,
   LuTrash2,
@@ -37,7 +38,7 @@ import { MediaPicker } from "@/features/media/media-picker";
 import { JsonDialog } from "@/features/editor/json-dialog";
 import { RichEditor } from "@/features/editor/rich-editor";
 import { api } from "@/lib/api";
-import { publicPostUrl, withBase } from "@/lib/base-path";
+import { previewPostUrl, publicPostUrl, withBase } from "@/lib/base-path";
 import { errorMessage, fieldErrorsFromApi, type FieldErrors } from "@/lib/errors";
 import { formatBytes, formatDateTime } from "@/lib/format";
 import { slugify } from "@/lib/slug";
@@ -149,7 +150,7 @@ export function PostForm({ initial, emptyDoc }: { initial: AdminPostDetail | nul
   const [jsonOpen, setJsonOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [busy, setBusy] = useState<null | "publish" | "unpublish" | "schedule" | "delete">(null);
+  const [busy, setBusy] = useState<null | "preview" | "publish" | "unpublish" | "schedule" | "delete">(null);
 
   const draftRef = useRef(draft);
   const postRef = useRef(post);
@@ -370,6 +371,38 @@ export function PostForm({ initial, emptyDoc }: { initial: AdminPostDetail | nul
     refreshLists();
   }
 
+  async function preview() {
+    editorFlush.current?.();
+    if (Object.keys(validateDraft(draftRef.current)).length > 0) {
+      await save("manual"); // shows what to fix
+      return;
+    }
+    const unsaved = snapshot(draftRef.current) !== snapshot(savedRef.current);
+    if (status === "scheduled" && unsaved) {
+      const ok = await confirm({
+        title: "Save changes to this scheduled post?",
+        description: "The preview shows the saved version, so your changes are saved first. They will be included when the post goes live.",
+        confirmLabel: "Save and preview",
+      });
+      if (!ok) return;
+    }
+    // Opened before saving: browsers block a tab that opens too long after the click.
+    const tab = window.open("", "_blank");
+    if (!tab) {
+      toast.error("The browser blocked the preview tab. Allow pop-ups for this site and try again.");
+      return;
+    }
+    tab.opener = null;
+    setBusy("preview");
+    try {
+      const saved = await ensureSaved();
+      if (saved) tab.location.href = new URL(previewPostUrl(saved.section, saved.slug), window.location.origin).href;
+      else tab.close();
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function publish() {
     setBusy("publish");
     try {
@@ -497,6 +530,9 @@ export function PostForm({ initial, emptyDoc }: { initial: AdminPostDetail | nul
             </Button>
             {status !== "published" ? (
               <>
+                <Button onClick={() => void preview()} loading={busy === "preview"} disabled={!!busy} icon={<LuEye aria-hidden className="size-4" />}>
+                  Preview<span className="sr-only"> (opens in a new tab)</span>
+                </Button>
                 {status === "scheduled" ? (
                   <Button onClick={unpublish} loading={busy === "unpublish"} disabled={!!busy} icon={<LuUndo2 aria-hidden className="size-4" />}>
                     Cancel schedule

@@ -33,6 +33,9 @@ export function createApiClient(options: ApiClientOptions) {
       list: (query: S.AdminListPostsQueryInput = {}, init?: Init) =>
         http.page("/admin/posts", S.AdminPostSummarySchema, { query, init }),
       get: (id: string, init?: Init) => http.data("GET", `/admin/posts/${enc(id)}`, S.AdminPostDetailSchema, { init }),
+      /** Any post, published or not, in the public page's shape. Forward the admin's cookie when calling from a server. */
+      preview: (slug: string, init?: Init) =>
+        http.data("GET", `/admin/posts/preview/${enc(slug)}`, S.PostPreviewSchema, { init }),
       create: (input: S.CreatePostInputInput, init?: Init) =>
         http.data("POST", "/admin/posts", S.AdminPostDetailSchema, { body: input, init }),
       update: (id: string, input: S.UpdatePostInputInput, init?: Init) =>

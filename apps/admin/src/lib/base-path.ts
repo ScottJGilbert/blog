@@ -11,3 +11,8 @@ export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/+$/,
 export function publicPostUrl(section: string, slug: string): string {
   return `${SITE_URL}/${section}/${slug}`;
 }
+
+/** Opens a post that is not published on the public site (admins only). */
+export function previewPostUrl(section: string, slug: string): string {
+  return `${SITE_URL}/internal/preview?${new URLSearchParams({ section, slug })}`;
+}
