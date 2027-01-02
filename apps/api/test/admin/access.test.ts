@@ -17,6 +17,7 @@ const ROUTES: Route[] = [
   ["get", "/posts"],
   ["post", "/posts"],
   ["get", `/posts/${id}`],
+  ["get", "/posts/preview/some-post"],
   ["patch", `/posts/${id}`],
   ["delete", `/posts/${id}`],
   ["post", `/posts/${id}/publish`],

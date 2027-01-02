@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback } from "react";
 import useSWR from "swr";
-import { LuEllipsis, LuExternalLink, LuEyeOff, LuPencil, LuPlus, LuSearch, LuSend, LuTrash2 } from "react-icons/lu";
+import { LuEllipsis, LuExternalLink, LuEye, LuEyeOff, LuPencil, LuPlus, LuSearch, LuSend, LuTrash2 } from "react-icons/lu";
 import { POST_STATUSES, SECTIONS, type AdminPostSummary, type PostStatus, type Section } from "@blog/shared";
 import { Card, PageHeader } from "@/components/page-header";
 import { LinkButton } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { TableSkeleton } from "@/components/ui/skeleton";
 import { Table, TableScroll, TBody, Td, Th, THead, Tr, STICKY_ACTION_TD, STICKY_ACTION_TH } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { api } from "@/lib/api";
-import { publicPostUrl } from "@/lib/base-path";
+import { previewPostUrl, publicPostUrl } from "@/lib/base-path";
 import { errorMessage } from "@/lib/errors";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { mutateGroups } from "@/lib/mutate-groups";
@@ -199,6 +199,13 @@ export function PostsView() {
                                   },
                                 ]
                               : [
+                                  {
+                                    id: "preview",
+                                    label: "Preview",
+                                    icon: <LuEye className="size-4" />,
+                                    href: previewPostUrl(p.section, p.slug),
+                                    external: true,
+                                  },
                                   {
                                     id: "publish",
                                     label: "Publish now",

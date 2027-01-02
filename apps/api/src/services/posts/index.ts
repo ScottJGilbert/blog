@@ -52,6 +52,23 @@ export function toPostSummary(row: SummaryRow, tags?: TagRef[]): PostSummary {
   };
 }
 
+/** DB row with content → `PostDetail` DTO. */
+export function toPostDetail(
+  row: SummaryRow & { content: unknown; updatedAt: Date },
+  tags: TagRef[],
+  nav: Pick<PostDetail, "prev" | "next">,
+): PostDetail {
+  return {
+    ...toPostSummary(row, tags),
+    content: row.content as PostDetail["content"],
+    // renderHtml and extractToc share the same slug allocator (no prefix) so toc ids === heading ids
+    contentHtml: renderHtml(row.content, { target: "web" }),
+    toc: extractToc(row.content),
+    updatedAt: row.updatedAt.toISOString(),
+    ...nav,
+  };
+}
+
 /** `status = 'published' AND published_at <= now` (what readers may see). */
 export const publishedWhere = (now: Date): SQL => sql`${post.status} = 'published' AND ${post.publishedAt} <= ${now.toISOString()}::timestamptz`;
 
@@ -191,16 +208,10 @@ export function createPostsService(deps: Deps) {
           .limit(1),
       ]);
 
-      return {
-        ...toPostSummary(row, tags),
-        content: row.content as PostDetail["content"],
-        // renderHtml and extractToc share the same slug allocator (no prefix) so toc ids === heading ids
-        contentHtml: renderHtml(row.content, { target: "web" }),
-        toc: extractToc(row.content),
-        updatedAt: row.updatedAt.toISOString(),
+      return toPostDetail(row, tags, {
         prev: (prev as PostNavRef | undefined) ?? null,
         next: (next as PostNavRef | undefined) ?? null,
-      };
+      });
     },
 
     /**
@@ -343,10 +354,22 @@ export function createPostsService(deps: Deps) {
       return rows.map((r) => ({ section: r.section, slug: r.slug, updatedAt: r.updatedAt.toISOString() }));
     },
 
-    /** Newest published posts with their Lexical content, for the RSS feed. */
+    /**
+     * Newest published posts with their Lexical content, for the RSS feed. Without a section, cookbook posts leave at
+     * least 3 places for the others: the portfolio site shows the 3 newest non-cookbook posts of the feed.
+     */
     async feedItems(section: Section | undefined, limit = 30) {
       const conds = [publishedWhere(deps.now())];
       if (section) conds.push(eq(post.section, section));
+      else {
+        const newestCookbook = db
+          .select({ id: post.id })
+          .from(post)
+          .where(and(eq(post.section, "cookbook"), publishedWhere(deps.now())))
+          .orderBy(desc(post.publishedAt), desc(post.id))
+          .limit(limit - 3);
+        conds.push(sql`(${post.section} <> 'cookbook' or ${inArray(post.id, newestCookbook)})`);
+      }
       const rows = await db
         .select({ ...summaryColumns, content: post.content, updatedAt: post.updatedAt })
         .from(post)

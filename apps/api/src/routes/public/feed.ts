@@ -36,6 +36,14 @@ export interface FeedItemInput {
   authorName: string;
   tags: Array<{ name: string }>;
   html: string;
+  coverImageUrl: string | null;
+}
+
+/** Absolute https URL of a cover, the same image as the post page's `og:image`; null when there is none to show. */
+function coverUrl(cover: string | null, site: string): string | null {
+  if (!cover) return null;
+  const url = URL.parse(cover, site);
+  return url?.protocol === "https:" ? url.href : null;
 }
 
 export function buildRss(input: { siteUrl: string; siteName: string; section?: Section; lastBuildDate: Date; items: FeedItemInput[] }): string {
@@ -47,6 +55,7 @@ export function buildRss(input: { siteUrl: string; siteName: string; section?: S
   const items = input.items
     .map((i) => {
       const link = `${site}/${i.section}/${i.slug}`;
+      const cover = coverUrl(i.coverImageUrl, site);
       return [
         "    <item>",
         `      <title>${xmlEscape(i.title)}</title>`,
@@ -57,13 +66,14 @@ export function buildRss(input: { siteUrl: string; siteName: string; section?: S
         `      <category>${xmlEscape(SECTION_TITLES[i.section])}</category>`,
         ...i.tags.map((t) => `      <category>${xmlEscape(t.name)}</category>`),
         `      <description>${xmlEscape(i.excerpt)}</description>`,
+        ...(cover ? [`      <media:thumbnail url="${xmlEscape(cover)}" />`] : []),
         `      <content:encoded>${cdata(i.html)}</content:encoded>`,
         "    </item>",
       ].join("\n");
     })
     .join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:media="http://search.yahoo.com/mrss/">
   <channel>
     <title>${xmlEscape(title)}</title>
     <link>${xmlEscape(channelLink)}</link>
@@ -94,6 +104,7 @@ export function feedRouter(deps: Deps, posts: PostsService): Router {
       authorName: summary.author.name,
       tags: summary.tags,
       html: renderHtml(content, { target: "rss", baseUrl }),
+      coverImageUrl: summary.coverImageUrl,
     }));
     const newest = rows.reduce<Date | null>((acc, r) => (!acc || r.updatedAt > acc ? r.updatedAt : acc), null);
     const xml = buildRss({ siteUrl: baseUrl, siteName: deps.config.siteName, section, lastBuildDate: newest ?? deps.now(), items });

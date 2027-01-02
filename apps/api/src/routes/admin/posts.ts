@@ -5,6 +5,7 @@ import { ok, paginated } from "../../lib/pagination";
 import { parseBody, parseQuery } from "../../lib/validate";
 import { actorOf, uuidParam } from "../../services/admin/common";
 import { createAdminPostsService } from "../../services/admin/posts";
+import { noStore } from "../public/cache";
 
 /** `/admin/posts` — SPEC §5.5. Mutations answer with the full `AdminPostDetail`; DELETE with 204. */
 export function adminPostsRouter(deps: Deps): Router {
@@ -19,6 +20,12 @@ export function adminPostsRouter(deps: Deps): Router {
 
   router.get("/posts/:id", async (req, res) => {
     ok(res, await svc.get(uuidParam(req)));
+  });
+
+  router.get("/posts/preview/:slug", async (req, res) => {
+    const preview = await svc.preview(String(req.params.slug));
+    noStore(res);
+    ok(res, preview);
   });
 
   router.post("/posts", async (req, res) => {
