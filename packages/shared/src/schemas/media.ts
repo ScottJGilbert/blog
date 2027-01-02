@@ -18,6 +18,9 @@ export const UpdateMediaInputSchema = z.object({ alt: z.string().trim().max(300)
 /** multipart/form-data fields besides the `file` part */
 export const UploadMediaFieldsSchema = z.object({ alt: z.string().trim().max(300).optional() });
 
+/** Widths `GET /media/resized/:width/*key` serves: a fixed list, so a picture has only so many versions. The web app's `next/image` asks for these. */
+export const RESIZED_WIDTHS = [128, 256, 400, 640, 828, 1200, 1600] as const;
+
 export type Media = z.infer<typeof MediaSchema>;
 export type ListMediaQuery = z.output<typeof ListMediaQuerySchema>;
 export type ListMediaQueryInput = z.input<typeof ListMediaQuerySchema>;

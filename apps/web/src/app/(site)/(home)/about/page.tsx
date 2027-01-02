@@ -62,7 +62,7 @@ export default function AboutPage() {
           </div>
         </div>
         <div>
-          <Image src="/about/portrait.jpg" alt="Scott Gilbert" width={600} height={750} sizes="20rem" preload fetchPriority="high" draggable={false} className="mx-auto aspect-[4/5] w-full max-w-xs rounded-card object-cover lg:max-w-none" />
+          <Image src="/about/small/portrait.webp" alt="Scott Gilbert" width={600} height={750} unoptimized preload fetchPriority="high" draggable={false} className="mx-auto aspect-[4/5] w-full max-w-xs rounded-card object-cover lg:max-w-none" />
         </div>
       </div>
 

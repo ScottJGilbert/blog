@@ -17,7 +17,7 @@ export function AuthComplete({ next }: { next: string }) {
     };
   }, [next, router]);
   return (
-    <p role="status" className="text-muted">
+    <p role="status" data-page-loading className="text-muted">
       Signing you in…
     </p>
   );

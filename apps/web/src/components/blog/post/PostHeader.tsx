@@ -4,7 +4,7 @@ import type { PostDetail } from "@blog/shared";
 import { LuCalendar, LuClock, LuRefreshCw } from "react-icons/lu";
 import { Tag } from "@/components/ui/Tag";
 import { formatDate } from "@/lib/format";
-import { imageSource } from "@/lib/media-hosts";
+import { imageSource } from "@/lib/image-source";
 import { listingHref, SECTION_LABEL } from "@/lib/paths";
 
 function initials(name: string) {

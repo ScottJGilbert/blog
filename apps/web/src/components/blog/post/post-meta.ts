@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { PostDetail } from "@blog/shared";
 import { truncateAtWord } from "@blog/content";
 import { getPost } from "@/lib/api";
-import { imageSource } from "@/lib/media-hosts";
+import { imageSource } from "@/lib/image-source";
 import { postHref } from "@/lib/paths";
 import { SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { SITE_URL } from "@/lib/site-url";

@@ -63,8 +63,7 @@ For a working production deployment:
 | API | `STORAGE_DRIVER=vercel-blob` + `BLOB_READ_WRITE_TOKEN` | Required for persistent uploads on Vercel. Without Blob, reads work but uploads return `503`. |
 | Web + admin | `NEXT_PUBLIC_AUTH_<PROVIDER>=1` when enabling a configured OAuth provider | Each also needs the matching provider client ID and secret on the API. These flags are inlined at build time; redeploy after changing them. |
 
-`NEXT_PUBLIC_MEDIA_HOST` is only needed for additional image hostnames, such as a custom CDN; Vercel Blob and same-origin API media
-are already allowed. Embeddings (`EMBEDDING_API_KEY`), newsletters (`LISTMONK_*`), database CA verification
+Embeddings (`EMBEDDING_API_KEY`), newsletters (`LISTMONK_*`), database CA verification
 (`DATABASE_SSL_CA`), and build-time migration/seed options are feature-specific; configure only when using them. `CRON_SECRET`
 protects the cron routes, while `REVALIDATE_SECRET` enables cache invalidation; both are required for those production features,
 but do not prevent the rest of the app from starting.
@@ -118,7 +117,7 @@ With Docker (full stack behind a Caddy reverse proxy that mirrors the Vercel Ser
 * A service `entrypoint` is validated BEFORE the build, so it cannot point into `dist/`. `apps/api/entry.cjs` is a committed shim that requires the tsup bundle `dist/index.cjs`.
 * `bindings` inject an absolute internal URL (e.g. `https://api.<id>.services.vercel-infra.com`) that is not subject to Deployment Protection: web and admin get `API_INTERNAL_URL` this way.
 * Bindings must not be circular (`CIRCULAR_SERVICE_BINDING`), so the API cannot bind web. It revalidates web via the deployment URL and the `x-vercel-protection-bypass` header (`VERCEL_AUTOMATION_BYPASS_SECRET`, create it once under Project → Deployment Protection → Protection Bypass for Automation).
-* **Image optimization:** `/_next/image` (and `/_vercel/image`) answer with the web app's 404 page behind a service rewrite, so `next/image` is configured `unoptimized` on Vercel (`apps/web/next.config.ts`; `IMAGE_OPTIMIZATION=1` opts back in). Uploads are capped at 4 MB.
+* **Image sizes:** Vercel's optimizer isn't attached to a service behind a rewrite (`/_next/image` and `/_vercel/image` answer 404; checked again in December 2026). `next/image` therefore asks the API: `GET /api/media/resized/<width>/<key>` makes a smaller WebP of an uploaded picture, and the CDN keeps it until the next deployment. GIFs and pictures from other sites are sent as they are, and so are files in `public/`: size those before adding them. Uploads are capped at 4 MB.
 * **Only `main` and `full-application` deploy** (`git.deploymentEnabled` in `vercel.json`). Every preview build migrates the one preview database, so other branches must not build. A branch needs this file to be covered by the rule.
 * **Better Auth keeps its own per-instance limiter** (e.g. 3 sign-ins per 10 s per IP); our shared Postgres-backed limiters sit on top for comments, subscribe and auth writes.
 * **Previews run `pnpm db:migrate` and (optionally) the preview seed at API build time** (`packages/db/src/migrate-on-build.ts`): `SEED_ON_BUILD=1`, `SEED_ADMIN_EMAIL/PASSWORD`, `SEED_READER_EMAIL/PASSWORD`. Production builds migrate only with `MIGRATE_ON_BUILD=1` and never seed.

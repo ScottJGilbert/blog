@@ -99,8 +99,7 @@ unset. Do not copy local defaults to production.
 | `DEV_PROXY`, `ADMIN_DEV_URL`, `ADMIN_API_PROXY` | Development/local production-build routing controls. Defaults proxy `/api` and `/admin` through web in development; admin API proxy is disabled on Vercel unless forced with `1`. |
 | `NEXT_PUBLIC_SITE_URL` | Optional admin link back to the public site; leave empty when both apps share one origin. |
 | `NEXT_PUBLIC_AUTH_GOOGLE`, `NEXT_PUBLIC_AUTH_GITHUB`, `NEXT_PUBLIC_AUTH_LINKEDIN`, `NEXT_PUBLIC_AUTH_DISCORD` | Optional public build-time flags (`1`) to show configured OAuth buttons. Redeploy after changing them. |
-| `NEXT_PUBLIC_MEDIA_HOST` | Optional comma-separated extra image hostnames. Same-origin API media, `picsum.photos`, and Vercel Blob hosts are already allowed. |
-| `IMAGE_OPTIMIZATION`, `NEXT_OUTPUT` | Optional web build settings: `IMAGE_OPTIMIZATION=1` opts into Vercel image optimization; `NEXT_OUTPUT=standalone` enables standalone output for non-Vercel container builds. |
+| `NEXT_OUTPUT` | Optional web build setting: `standalone` enables standalone output for non-Vercel container builds. |
 
 Vercel also provides system values such as `VERCEL`, `VERCEL_ENV`, `VERCEL_URL`, `VERCEL_BRANCH_URL`,
 `VERCEL_PROJECT_PRODUCTION_URL`, and `VERCEL_GIT_COMMIT_SHA`; do not set these manually. `NODE_ENV`, `LOG_LEVEL`,

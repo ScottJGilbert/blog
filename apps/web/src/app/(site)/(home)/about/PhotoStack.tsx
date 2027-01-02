@@ -3,23 +3,23 @@
 import Image from "next/image";
 import { SwipeableCards } from "@daformat/react-swipeable-cards";
 
-// Drop the files into apps/web/public/about/ and list them here (last entry is the top card).
+// Smaller copies (720x900, WebP) of the photos in apps/web/public/about/: photos here are sent as they are. The last entry is the top card.
 const photos = [
-  { src: "/about/IMG_3390.jpg", caption: "Volunteering at the Chicago Marathon" },
-  { src: "/about/marchingillini.webp", caption: "Quad Day with the Marching Illini" },
-  { src: "/about/IMG_1836.jpg", caption: "Among the redwoods" },
-  { src: "/about/IMG_9856.jpg", caption: "Smoked Sausage Gumbo" },
-  // { src: "/about/IMG_7626.jpg", caption: "Solar car in the shop" },
-  { src: "/about/delos.webp", caption: "Illini Solar Car" },
-  { src: "/about/IMG_9495.jpg", caption: "100th Macy's Thanksgiving Day Parade" },
-  { src: "/about/4599067971692794308.jpg", caption: "Grainger Engineering" },
+  { src: "/about/small/IMG_3390.webp", caption: "Volunteering at the Chicago Marathon" },
+  { src: "/about/small/marchingillini.webp", caption: "Quad Day with the Marching Illini" },
+  { src: "/about/small/IMG_1836.webp", caption: "Among the redwoods" },
+  { src: "/about/small/IMG_9856.webp", caption: "Smoked Sausage Gumbo" },
+  // { src: "/about/small/IMG_7626.webp", caption: "Solar car in the shop" },
+  { src: "/about/small/delos.webp", caption: "Illini Solar Car" },
+  { src: "/about/small/IMG_9495.webp", caption: "100th Macy's Thanksgiving Day Parade" },
+  { src: "/about/small/4599067971692794308.webp", caption: "Grainger Engineering" },
 ];
 
 const cards = photos.map(({ src, caption }) => ({
   id: src,
   card: (
     <figure className="overflow-hidden rounded-card border border-border bg-surface shadow-card">
-      <Image src={src} alt={caption} width={600} height={750} sizes="(min-width: 640px) 320px, 80vw" draggable={false} className="aspect-[4/5] w-full object-cover" />
+      <Image src={src} alt={caption} width={600} height={750} unoptimized draggable={false} className="aspect-[4/5] w-full object-cover" />
       <figcaption className="px-4 py-3 text-sm text-muted">{caption}</figcaption>
     </figure>
   ),

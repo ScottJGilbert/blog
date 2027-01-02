@@ -10,7 +10,7 @@ import { PostCardSkeleton } from "./PostCard";
 export function ListingSkeleton({ cards = 6, Card = PostCardSkeleton }: { cards?: number; Card?: ComponentType }) {
   return (
     <PageContainer className="py-12 sm:py-16">
-      <div role="status" aria-label="Loading posts">
+      <div role="status" aria-label="Loading posts" data-page-loading>
         <div className="pb-10">
           <Skeleton className="mb-3 h-4 w-28" />
           <Skeleton className="h-10 w-3/4 max-w-md sm:h-12" />

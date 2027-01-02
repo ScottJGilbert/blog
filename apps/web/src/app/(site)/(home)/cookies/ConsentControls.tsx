@@ -45,9 +45,9 @@ function CookieToggle({
   return (
     <div className="flex items-start justify-between gap-6 p-5 sm:p-6">
       <div>
-        <h3 id={`${id}-label`} className="text-xl text-fg">
+        <h2 id={`${id}-label`} className="text-xl text-fg">
           {title}
-        </h3>
+        </h2>
         <p id={`${id}-desc`} className="mt-1 text-base leading-7 text-muted">
           {description}
         </p>
