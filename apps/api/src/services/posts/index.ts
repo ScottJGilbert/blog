@@ -52,6 +52,23 @@ export function toPostSummary(row: SummaryRow, tags?: TagRef[]): PostSummary {
   };
 }
 
+/** DB row with content → `PostDetail` DTO. */
+export function toPostDetail(
+  row: SummaryRow & { content: unknown; updatedAt: Date },
+  tags: TagRef[],
+  nav: Pick<PostDetail, "prev" | "next">,
+): PostDetail {
+  return {
+    ...toPostSummary(row, tags),
+    content: row.content as PostDetail["content"],
+    // renderHtml and extractToc share the same slug allocator (no prefix) so toc ids === heading ids
+    contentHtml: renderHtml(row.content, { target: "web" }),
+    toc: extractToc(row.content),
+    updatedAt: row.updatedAt.toISOString(),
+    ...nav,
+  };
+}
+
 /** `status = 'published' AND published_at <= now` (what readers may see). */
 export const publishedWhere = (now: Date): SQL => sql`${post.status} = 'published' AND ${post.publishedAt} <= ${now.toISOString()}::timestamptz`;
 
@@ -191,16 +208,10 @@ export function createPostsService(deps: Deps) {
           .limit(1),
       ]);
 
-      return {
-        ...toPostSummary(row, tags),
-        content: row.content as PostDetail["content"],
-        // renderHtml and extractToc share the same slug allocator (no prefix) so toc ids === heading ids
-        contentHtml: renderHtml(row.content, { target: "web" }),
-        toc: extractToc(row.content),
-        updatedAt: row.updatedAt.toISOString(),
+      return toPostDetail(row, tags, {
         prev: (prev as PostNavRef | undefined) ?? null,
         next: (next as PostNavRef | undefined) ?? null,
-      };
+      });
     },
 
     /**

@@ -11,7 +11,7 @@ import { adminUsersRouter } from "./users";
  * Admin routes, mounted at `/admin` already behind `requireAdmin` (+ the `deps.limiters.admin` limiter and CSRF check).
  * `req.user` is the verified admin. Every mutation writes an `audit_log` row (`lib/audit`).
  *
- *   posts          GET/POST /posts, GET/PATCH/DELETE /posts/:id, POST /posts/:id/{publish,unpublish,schedule}
+ *   posts          GET/POST /posts, GET/PATCH/DELETE /posts/:id, GET /posts/preview/:slug, POST /posts/:id/{publish,unpublish,schedule}
  *   media          GET/POST /media, PATCH/DELETE /media/:id
  *   users          GET /users, GET/PATCH/DELETE /users/:id, POST /users/:id/{ban,unban}
  *   comments       GET /comments, PATCH /comments/:id, POST /comments/:id/resolve-reports

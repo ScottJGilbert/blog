@@ -1,7 +1,7 @@
 import { auditLog, eq, media, post, postEmbedding, postTag, tag } from "@blog/db";
-import { AdminPostDetailSchema, AdminPostSummarySchema } from "@blog/shared";
+import { AdminPostDetailSchema, AdminPostSummarySchema, PostPreviewSchema } from "@blog/shared";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { buildTestApp, type TestApp } from "../helpers";
+import { anonAgent, buildTestApp, type TestApp } from "../helpers";
 import { png, dataUri, svg } from "../fakes/images";
 import { API, adminSession, auditActions, createPostVia, doc, docWithImage, insertPost, type Admin } from "./helpers";
 import type { EmbeddingProvider } from "../../src/services/embeddings";
@@ -399,5 +399,27 @@ describe("editor images (data: URIs)", () => {
     await admin.agent.patch(`${API}/posts/${other.id}`).send({ slug: p.slug, content: docWithImage(dataUri(png(6, 6), "image/png")) }).expect(409);
     expect(t.storage.objects.size).toBe(1);
     expect(await t.db.select().from(media)).toHaveLength(1);
+  });
+});
+
+describe("preview", () => {
+  it("shows an admin every unpublished status as its page would look, while the public endpoint still answers 404", async () => {
+    const scheduledFor = new Date(Date.now() + 86_400_000);
+    for (const status of ["draft", "scheduled", "archived"] as const) {
+      // an old publishedAt (unpublished post) must not be shown as the date
+      const row = await insertPost(t, admin.user.id, { status, publishedAt: new Date(0), scheduledFor: status === "scheduled" ? scheduledFor : null });
+      const before = Date.now();
+      const res = await admin.agent.get(`${API}/posts/preview/${row.slug}`).expect(200);
+      expect(res.headers["cache-control"]).toBe("private, no-store");
+      const p = PostPreviewSchema.parse(res.body.data);
+      expect(p).toMatchObject({ id: row.id, status, prev: null, next: null });
+      expect(p.contentHtml).toContain("Seeded body text.");
+      if (status === "scheduled") expect(p.publishedAt).toBe(scheduledFor.toISOString());
+      else expect(Date.parse(p.publishedAt)).toBeGreaterThanOrEqual(before);
+
+      await anonAgent(t).get(`/api/posts/${row.slug}`).expect(404);
+      await admin.agent.get(`/api/posts/${row.slug}`).expect(404);
+    }
+    await admin.agent.get(`${API}/posts/preview/no-such-post`).expect(404);
   });
 });

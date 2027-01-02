@@ -40,6 +40,9 @@ export const PostDetailSchema = PostSummarySchema.extend({
   next: PostNavRefSchema.nullable(),
 });
 
+/** A post of any status as its public page would show it (admins only). `publishedAt` is the scheduled date, else now. */
+export const PostPreviewSchema = PostDetailSchema.extend({ status: PostStatusSchema });
+
 export const SearchResultSchema = PostSummarySchema.extend({
   /** `ts_headline` output; only `<mark>` tags are ever present, everything else is HTML-escaped. */
   snippet: z.string(),
@@ -150,6 +153,7 @@ export type PostSummary = z.infer<typeof PostSummarySchema>;
 export type PostNavRef = z.infer<typeof PostNavRefSchema>;
 export type TocItem = z.infer<typeof TocItemSchema>;
 export type PostDetail = z.infer<typeof PostDetailSchema>;
+export type PostPreview = z.infer<typeof PostPreviewSchema>;
 export type SearchResult = z.infer<typeof SearchResultSchema>;
 export type SitemapEntry = z.infer<typeof SitemapEntrySchema>;
 export type Health = z.infer<typeof HealthSchema>;

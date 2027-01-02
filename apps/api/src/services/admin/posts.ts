@@ -22,6 +22,7 @@ import type {
   AdminPostSummary,
   CreatePostInput,
   LexicalContent,
+  PostPreview,
   TagRef,
   UpdatePostInput,
 } from "@blog/shared";
@@ -30,7 +31,7 @@ import { HttpError, conflict, notFound } from "../../errors";
 import { audit } from "../../lib/audit";
 import { postTags } from "../../lib/revalidate";
 import { createMediaService } from "../media";
-import { embedPost, loadTags } from "../posts";
+import { embedPost, loadTags, summaryColumns, toPostDetail } from "../posts";
 import { isUniqueViolation, iso, likePattern } from "./common";
 
 type PostRow = typeof post.$inferSelect;
@@ -205,6 +206,20 @@ export function createAdminPostsService(deps: Deps) {
     },
 
     get: detail,
+
+    /** A post of any status in the public page's shape, dated as if it went live when scheduled (else now). */
+    async preview(slug: string): Promise<PostPreview> {
+      const [row] = await db
+        .select({ ...summaryColumns, content: post.content, updatedAt: post.updatedAt, status: post.status, scheduledFor: post.scheduledFor })
+        .from(post)
+        .innerJoin(user, eq(user.id, post.authorId))
+        .where(eq(post.slug, slug))
+        .limit(1);
+      if (!row) throw notFound("Post not found");
+      const tags = (await loadTags(db, [row.id])).get(row.id) ?? [];
+      const publishedAt = row.status === "published" ? row.publishedAt : (row.scheduledFor ?? deps.now());
+      return { ...toPostDetail({ ...row, publishedAt }, tags, { prev: null, next: null }), status: row.status };
+    },
 
     async create(actor: Actor, input: CreatePostInput): Promise<MutationResult> {
       const { warnings } = contentIssues(input.content);
